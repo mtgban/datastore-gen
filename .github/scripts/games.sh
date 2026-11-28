@@ -31,6 +31,53 @@ required_objects() {
   esac
 }
 
+# The objects a game's build reads when the bucket has them, as flag:object,
+# each under $BUCKET/<game>/sealed/<object>.json.xz: the sealed ids
+# mtgban/non-mtg-sealed publishes. Nothing here uploads them back.
+optional_objects() {
+  case "$1" in
+    riftbound|lorcana|onepiece|yugioh|fleshandblood|pokemon|gundam|palworld)
+      echo "sealed-ids:sealed-ids" ;;
+  esac
+}
+
+# Fetch the optional <object> of <game> to <file>. Absent is said and is not
+# an error; a listing that fails three times, or an object present but
+# failing to download or decompress, is, and leaves nothing at <file>.
+fetch_optional() {
+  local listing rc try
+  for try in 1 2 3; do
+    rc=0
+    if listing=$(b2 ls --json "b2://$BUCKET/$1/sealed/"); then
+      jq -e --arg name "$1/sealed/$2.json.xz" 'any(.[]; .fileName == $name)' <<<"$listing" >/dev/null || rc=$?
+    else
+      rc=100
+    fi
+    [ "$rc" -le 1 ] && break
+    [ "$try" -lt 3 ] && sleep 5
+  done
+  case $rc in
+    0) ;;
+    1) echo "$1: no $2 in the bucket; building without it"; return 0 ;;
+    100) echo "$1: could not list the bucket for $2" >&2; return 1 ;;
+    *) echo "$1: could not read the bucket listing for $2" >&2; return 1 ;;
+  esac
+  if b2 file download --no-progress "b2://$BUCKET/$1/sealed/$2.json.xz" "$3.xz" >/dev/null && xz -d "$3.xz"; then
+    return 0
+  fi
+  rm -f "$3" "$3.xz"
+  echo "$1: $2 is in the bucket but did not download or decompress" >&2
+  return 1
+}
+
+# Warn when <game>'s <file> of sealed ids was on disk but its builder's <log>
+# says it built without them: the build still exits 0, so this is the trace.
+warn_sealed_ids_unread() {
+  if [ -f "$2" ] && grep -q 'sealed ids: .*; building without store ids$' "$3"; then
+    echo "::warning::$1: the bucket had sealed-ids but the build could not read it and published without store ids"
+  fi
+}
+
 # The upstream responses a game's builder caches, as flag[:object]: the flag
 # the builder reads a pinned file on, and the object beside the datastore the
 # response is kept as (the flag's name unless said otherwise), under
@@ -80,6 +127,9 @@ publish_flags() {
     flags="$flags -${pair%%:*} ${pair#*:}.json"
   done
   [ -n "$(cached_objects "$1")" ] && flags="$flags -upstream-cache ."
+  for pair in $(optional_objects "$1"); do
+    [ -f "${pair#*:}.json" ] && flags="$flags -${pair%%:*} ${pair#*:}.json"
+  done
   echo "$flags"
 }
 
@@ -95,6 +145,12 @@ upstream_flags() {
   done
   for pair in $(cached_objects "$1"); do
     echo "${pair%%:*}=$WORK/$1-${pair#*:}.json"
+  done
+  # An optional object is pinned only when the bucket had one to fetch.
+  for pair in $(optional_objects "$1"); do
+    if [ -f "$WORK/$1-${pair#*:}.json" ]; then
+      echo "${pair%%:*}=$WORK/$1-${pair#*:}.json"
+    fi
   done
 }
 
@@ -118,7 +174,8 @@ games_in() {
 # One catalog and one set of upstream responses for the whole run. Only the
 # games named are fetched, which is what keeps a change touching one builder
 # from pulling a quarter of a gigabyte it will not read. An HTTP error
-# fails the run, rather than leaving an error page both builds refuse alike.
+# fails the run, rather than leaving an error page both builds refuse alike;
+# an optional object missing from the bucket is the one absence allowed.
 fetch_inputs() {
   local g pair object source
   fetch() { curl -fsSL --retry 3 --retry-all-errors --max-time 180 -A "datastore-gen tagger" "$1" -o "$2"; }
@@ -140,6 +197,9 @@ fetch_inputs() {
       fi
       bucket "$g/$object.json.xz" "$WORK/$g-$object.json"
     done
+    for pair in $(optional_objects "$g"); do
+      fetch_optional "$g" "${pair#*:}" "$WORK/$g-${pair#*:}.json"
+    done
   done
 }
 
@@ -159,9 +219,10 @@ build_at() {
   # it published rather than skipped as unbuildable at its parent.
   [ -d "$BUILD/cmd/$g" ] || { printf '{"cards":[],"sets":{},"sealed":[]}' > "$out"; echo "$out"; return 0; }
   local args="" kv name path
+  # A common flag such as -sealed-ids is defined in internal/build instead.
   for kv in $(upstream_flags "$g"); do
     name=${kv%%=*} path=${kv#*=}
-    grep -q "\"$name\"" "$BUILD/cmd/$g/main.go" 2>/dev/null && args="$args -$name $path"
+    grep -qs "\"$name\"" "$BUILD/cmd/$g/main.go" "$BUILD/internal/build/build.go" && args="$args -$name $path"
   done
   # shellcheck disable=SC2086
   ( cd "$BUILD" && go run "./cmd/$g" -tcg-catalog "$WORK/$g-cat.json" $args "$@" -o "$out" ) >"$out.log" 2>&1 || return 1
