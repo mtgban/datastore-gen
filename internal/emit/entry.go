@@ -61,8 +61,8 @@ type Card struct {
 	ExternalLinks Links  `json:"externalLinks,omitzero"`
 }
 
-// Sealed is one sealed product (SPECIFICATIONS §2.3), every field always
-// published.
+// Sealed is one sealed product (SPECIFICATIONS §2.3), every field but
+// Identifiers always published.
 type Sealed struct {
 	ID            string `json:"id"`
 	Name          string `json:"name"`
@@ -70,6 +70,9 @@ type Sealed struct {
 	ReleaseDate   string `json:"releaseDate"`
 	Image         string `json:"image"`
 	ExternalLinks Links  `json:"externalLinks"`
+	// Identifiers are the product's ids by go-mtgban's identifier names,
+	// every one a string. Absent when the build was given no ids file.
+	Identifiers map[string]string `json:"identifiers,omitempty"`
 }
 
 // Printing is one finish of a card in the two games that publish their
