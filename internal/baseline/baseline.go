@@ -47,6 +47,28 @@ func Identity(id string, productID int, finish string) string {
 	return "id:" + id
 }
 
+// SealedEntry is what the count reads of a sealed product.
+type SealedEntry struct {
+	ExternalLinks struct {
+		TcgPlayerID int `json:"tcgPlayerId"`
+	} `json:"externalLinks"`
+	Identifiers map[string]any `json:"identifiers"`
+}
+
+// CountSealed counts the sealed products but those only the sealed ids
+// file lists, no TCGplayer product and store ids instead: the file is
+// optional, and a night without it is not a loss.
+func CountSealed(sealed []SealedEntry) int {
+	var n int
+	for _, product := range sealed {
+		if product.ExternalLinks.TcgPlayerID == 0 && len(product.Identifiers) > 0 {
+			continue
+		}
+		n++
+	}
+	return n
+}
+
 // Count reads the counts off a datastore that keeps its cards and sealed
 // products at the top level, which is every game but Riftbound. A game
 // whose datastore is shaped otherwise reads its own counts and hands them
@@ -69,14 +91,14 @@ func Count(data []byte) (Counts, error) {
 				TcgPlayerID int `json:"tcgPlayerId"`
 			} `json:"externalLinks"`
 		} `json:"cards"`
-		Sealed []json.RawMessage `json:"sealed"`
+		Sealed []SealedEntry `json:"sealed"`
 	}
 	out := Counts{BySet: map[string]int{}, Where: map[string]string{}}
 	if err := json.Unmarshal(data, &doc); err != nil {
 		return out, err
 	}
 	out.Cards = len(doc.Cards)
-	out.Sealed = len(doc.Sealed)
+	out.Sealed = CountSealed(doc.Sealed)
 	for _, card := range doc.Cards {
 		out.BySet[card.SetCode]++
 		if id := fmt.Sprint(card.ID); card.ExternalLinks.TcgPlayerID != 0 || card.ID != nil && id != "" {
