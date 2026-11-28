@@ -25,9 +25,11 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/mtgban/datastore-gen/internal/emit"
+	"github.com/mtgban/datastore-gen/internal/sealedids"
 )
 
 // codeShape is a set code a query can carry.
@@ -80,6 +82,27 @@ func (c Card) Link(name string) string {
 type Sealed struct {
 	ID, Name, SetCode string
 	TcgPlayerID       int
+	// Identifiers are the ids the sealed ids file gave it, every one a
+	// string: a value of any other type fails the read.
+	Identifiers map[string]string
+}
+
+// identified is whether a sealed entry says which product it is: the
+// TCGplayer product it links, or, for one TCGplayer does not sell, a store
+// id the sealed ids file gave it and no TCGplayer id.
+func (s Sealed) identified() bool {
+	if s.TcgPlayerID != 0 {
+		return true
+	}
+	if _, sold := s.Identifiers[sealedids.TCGplayer]; sold {
+		return false
+	}
+	for name, value := range s.Identifiers {
+		if sealedids.IsStore(name) && value != "" {
+			return true
+		}
+	}
+	return false
 }
 
 // Rules is what a game adds to the shared checks.
@@ -158,6 +181,7 @@ func Flat(data []byte) (Document, error) {
 			ExternalLinks struct {
 				TcgPlayerID int `json:"tcgPlayerId"`
 			} `json:"externalLinks"`
+			Identifiers map[string]string `json:"identifiers"`
 		} `json:"sealed"`
 	}
 	if err := json.Unmarshal(data, &doc); err != nil {
@@ -183,7 +207,10 @@ func Flat(data []byte) (Document, error) {
 	}
 	out.Sealed = make([]Sealed, len(doc.Sealed))
 	for i, product := range doc.Sealed {
-		out.Sealed[i] = Sealed{ID: product.ID, Name: product.Name, SetCode: product.SetCode, TcgPlayerID: product.ExternalLinks.TcgPlayerID}
+		out.Sealed[i] = Sealed{
+			ID: product.ID, Name: product.Name, SetCode: product.SetCode,
+			TcgPlayerID: product.ExternalLinks.TcgPlayerID, Identifiers: product.Identifiers,
+		}
 	}
 	return out, nil
 }
@@ -333,11 +360,18 @@ func Check(doc Document, wantFinishes map[int][]string, rules Rules) (Counts, er
 	sealed := doc.Sealed
 	sealedIDs := map[string]bool{}
 	for _, product := range sealed {
-		if product.ID == "" || product.Name == "" || product.TcgPlayerID == 0 {
+		if product.ID == "" || product.Name == "" || !product.identified() {
 			return out, fmt.Errorf("sealed %q (%s) missing identity", product.Name, product.ID)
 		}
 		if !idShape.MatchString(product.ID) {
 			return out, fmt.Errorf("sealed %q has a uuid nothing can carry: %q", product.Name, product.ID)
+		}
+		// Both are spelled from one product id, so only a build's own bug
+		// parts them, and a consumer would not know which to believe.
+		if named, found := product.Identifiers[sealedids.TCGplayer]; found && product.TcgPlayerID != 0 &&
+			named != strconv.Itoa(product.TcgPlayerID) {
+			return out, fmt.Errorf("sealed %q (%s) links product %d but its identifiers name %s",
+				product.Name, product.ID, product.TcgPlayerID, named)
 		}
 		if sealedIDs[product.ID] {
 			return out, fmt.Errorf("duplicate sealed id %s", product.ID)

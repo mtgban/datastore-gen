@@ -97,3 +97,57 @@ func TestOneFinishAgainstAnother(t *testing.T) {
 		t.Errorf("err = %v, want %q", err, want)
 	}
 }
+
+// TestSealedTheListAloneSells pins that a sealed entry with no TCGplayer
+// product passes on a store id the ids file gave it, and on nothing else.
+func TestSealedTheListAloneSells(t *testing.T) {
+	want := map[int][]string{100: {"Normal", "Foil"}}
+	created := func(extra string) []byte {
+		entry := `{"id":"ab-alpha-case","name":"Alpha Case","setCode":"AB","externalLinks":{}` + extra + `}`
+		return envelope(`{"game":"test",` + sets + `,"cards":[` + priced + `,` + foil + `],"sealed":[` +
+			`{"id":"ab-900","name":"Box","setCode":"AB","externalLinks":{"tcgPlayerId":900},"identifiers":{"tcgplayerProductId":"900"}},` +
+			entry + `]}`)
+	}
+	for _, test := range []struct {
+		desc, extra, refused string
+	}{
+		{"a store id", `,"identifiers":{"mcmId":"731234"}`, ""},
+		{"no identifiers", ``, "missing identity"},
+		{"empty identifiers", `,"identifiers":{}`, "missing identity"},
+		{"only a tcgplayer id", `,"identifiers":{"tcgplayerProductId":"900"}`, "missing identity"},
+		{"a tcgplayer id beside a store id", `,"identifiers":{"tcgplayerProductId":"900","mcmId":"1"}`, "missing identity"},
+		{"an id that is no string", `,"identifiers":{"mcmId":731234}`, "cannot unmarshal"},
+		{"an unknown name alone", `,"identifiers":{"bogus":"x"}`, "missing identity"},
+		{"an empty store id alone", `,"identifiers":{"mcmId":""}`, "missing identity"},
+		{"an unknown name beside a store id", `,"identifiers":{"bogus":"x","csiId":"3"}`, ""},
+	} {
+		counts, err := Datastore(created(test.extra), want, rules)
+		switch {
+		case test.refused == "" && (err != nil || counts.Sealed != 2):
+			t.Errorf("%s: %+v, %v", test.desc, counts, err)
+		case test.refused != "" && (err == nil || !strings.Contains(err.Error(), test.refused)):
+			t.Errorf("%s: %v, want a refusal naming %q", test.desc, err, test.refused)
+		}
+	}
+}
+
+// TestSealedLinkAgreesWithItsIdentifiers pins the refusal of a sealed entry
+// whose link and identifiers name two products: both are spelled from one
+// product id, so only a build's own bug can part them.
+func TestSealedLinkAgreesWithItsIdentifiers(t *testing.T) {
+	want := map[int][]string{100: {"Normal", "Foil"}}
+	doc := func(identifiers string) []byte {
+		return envelope(`{"game":"test",` + sets + `,"cards":[` + priced + `,` + foil + `],"sealed":[` +
+			`{"id":"ab-900","name":"Box","setCode":"AB","externalLinks":{"tcgPlayerId":900},"identifiers":` + identifiers + `}]}`)
+	}
+	if _, err := Datastore(doc(`{"tcgplayerProductId":"900","mcmId":"1"}`), want, rules); err != nil {
+		t.Errorf("agreeing: %v", err)
+	}
+	if _, err := Datastore(doc(`{"mcmId":"1"}`), want, rules); err != nil {
+		t.Errorf("no tcgplayer identifier: %v", err)
+	}
+	_, err := Datastore(doc(`{"tcgplayerProductId":"901","mcmId":"1"}`), want, rules)
+	if err == nil || !strings.Contains(err.Error(), "links product 900 but its identifiers name 901") {
+		t.Errorf("disagreeing: %v", err)
+	}
+}
