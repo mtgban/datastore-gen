@@ -200,6 +200,12 @@ jobs:
               "b2://$BUCKET/$GAME/${pair#*:}.json.xz" "${pair#*:}.json.xz"
             xz -d "${pair#*:}.json.xz"
           done
+          # The objects the build reads when the bucket has them. Listed
+          # first, so a missing one builds without while a failed download
+          # fails this game, leaving yesterday's datastore and its ids up.
+          for pair in $(optional_objects "$GAME"); do
+            fetch_optional "$GAME" "${pair#*:}" "${pair#*:}.json"
+          done
 
       - name: Build the datastore
         env:
@@ -222,9 +228,15 @@ jobs:
           fi
           # An artifact does not keep the executable bit.
           chmod +x bin/*
+          # The log is shown as it comes, and kept to tell a night the
+          # sealed ids went unread.
+          rc=0
           # shellcheck disable=SC2086 # one flag per word
-          "bin/$GAME" -tcg-catalog tcgplayer-catalog.json \
-            $args -baseline-fit baseline.fit -o "$GAME.json"
+          { "bin/$GAME" -tcg-catalog tcgplayer-catalog.json \
+            $args -baseline-fit baseline.fit -o "$GAME.json" \
+            2>&1 >&3 | tee build.log >&2; rc=${PIPESTATUS[0]}; } 3>&1
+          [ "$rc" -eq 0 ] || exit "$rc"
+          warn_sealed_ids_unread "$GAME" sealed-ids.json build.log
 
           # The promo-type rules every builder follows, held against the
           # file about to be published rather than trusted. The README has
@@ -276,6 +288,7 @@ jobs:
           # next run reads identical to the one this run built from, so a
           # long outage degrades by standing still rather than by the
           # fallback quietly aging out from under the runs using it.
+          # The optional objects are another repository's, never uploaded here.
           for pair in $(cached_objects "$GAME"); do
             name=${pair#*:}
             if [ -f "$name.json" ]; then
