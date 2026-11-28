@@ -1,0 +1,10 @@
+{
+  "GD01": {
+    "Newtype Rising Booster Box (Japanese)": {"mcmId": "812345", "csiId": "401234"},
+    "Newtype Rising Booster Pack": {"tcgplayerProductId": "619067", "mcmId": "812300", "csiId": "401200"},
+    "Newtype Rising Starter Deck": {"tcgplayerProductId": "999999901", "mcmId": "812399"}
+  },
+  "GD99": {
+    "Not Yet Shelved Booster Box": {"mcmId": "812500"}
+  }
+}

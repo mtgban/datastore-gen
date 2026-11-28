@@ -787,6 +787,7 @@ func readDocument(data []byte) (out validate.Document, sets, cards, sealed, iden
 							ExternalLinks struct {
 								TcgPlayerID int `json:"tcgPlayerId"`
 							} `json:"externalLinks"`
+							Identifiers map[string]string `json:"identifiers"`
 						} `json:"items"`
 					} `json:"sealed"`
 				} `json:"blades"`
@@ -853,6 +854,7 @@ func readDocument(data []byte) (out validate.Document, sets, cards, sealed, iden
 		for _, product := range blade.Sealed.Items {
 			out.Sealed = append(out.Sealed, validate.Sealed{
 				ID: product.ID, Name: product.Name, SetCode: product.SetCode, TcgPlayerID: product.ExternalLinks.TcgPlayerID,
+				Identifiers: product.Identifiers,
 			})
 		}
 		return out, len(blade.Sets.Items), len(blade.Cards.Items), len(blade.Sealed.Items), identified, nil
@@ -940,7 +942,7 @@ func countDatastore(data []byte) (baseline.Counts, error) {
 						} `json:"items"`
 					} `json:"cards"`
 					Sealed struct {
-						Items []json.RawMessage `json:"items"`
+						Items []baseline.SealedEntry `json:"items"`
 					} `json:"sealed"`
 				} `json:"blades"`
 			} `json:"page"`
@@ -955,7 +957,7 @@ func countDatastore(data []byte) (baseline.Counts, error) {
 			continue
 		}
 		out.Cards = len(blade.Cards.Items)
-		out.Sealed = len(blade.Sealed.Items)
+		out.Sealed = baseline.CountSealed(blade.Sealed.Items)
 		for _, card := range blade.Cards.Items {
 			out.BySet[card.Set.Value.ID]++
 			if card.ID != "" || card.ExternalLinks.TcgPlayerID != 0 {
@@ -1291,6 +1293,7 @@ func main() {
 	// type, from every group whether the gallery knows it or not - the
 	// gallery carries no product entity of any kind, so it has no say.
 	var sealedItems []*emit.Sealed
+	sealedIDs := b.SealedIDs()
 	knownSets := map[string]bool{}
 	for _, raw := range setItems {
 		if set, ok := raw.(map[string]any); ok {
@@ -1314,6 +1317,7 @@ func main() {
 				ReleaseDate:   group.ReleaseDate(),
 				Image:         emit.ImageURL(product.ImageURL),
 				ExternalLinks: emit.Links{TCGPlayerID: product.ProductID},
+				Identifiers:   sealedIDs.Identifiers(product.ProductID),
 			})
 			// A group sold only sealed - accessories, a set before its
 			// cards - gets a set of its own, as the other builders mint.
@@ -1327,9 +1331,6 @@ func main() {
 				sealedOnly++
 			}
 		}
-	}
-	if len(sealedItems) > 0 {
-		gallery["sealed"] = map[string]any{"items": sealedItems}
 	}
 	log.Printf("sealed: %d products, %d sets minted for groups sold only sealed", len(sealedItems), sealedOnly)
 
@@ -1460,6 +1461,21 @@ func main() {
 	if len(empty) > 0 {
 		log.Printf("sets: %d hold no printing and no sealed product, dropped: %s", len(empty), strings.Join(empty, " "))
 	}
+	// The products only the sealed ids list, once the printings' uuids are
+	// named: the re-read refuses a sealed id a printing wears.
+	published := map[string]bool{}
+	for _, raw := range setItems {
+		set, _ := raw.(map[string]any)
+		id, _ := set["id"].(string)
+		published[id] = true
+	}
+	before := len(sealedItems)
+	sealedItems = build.CreatedSealed(sealedItems, sealedIDs, func(code string) bool { return published[code] },
+		strings.ToLower, build.ItemIDs(cardItems), build.ProductIDs(catalog.Products))
+	created := len(sealedItems) - before
+	if len(sealedItems) > 0 {
+		gallery["sealed"] = map[string]any{"items": sealedItems}
+	}
 	sets["items"] = setItems
 	cards["items"] = cardItems
 	doc["properties"] = properties
@@ -1498,9 +1514,8 @@ func main() {
 	// printing side's invariant being blind to them. Counting the emitted
 	// products back against the catalog total is what says so.
 	wantSealed := len(catalog.Products) - singles
-	if sealed2 != wantSealed {
-		log.Fatalf("%d sealed products emitted but the catalog types %d as something other than a card; refusing to publish",
-			sealed2, wantSealed)
+	if err := build.CheckSealed(sealed2, wantSealed, created); err != nil {
+		log.Fatalln(err)
 	}
 
 	b.Write(buf)

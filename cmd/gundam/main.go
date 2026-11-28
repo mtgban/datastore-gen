@@ -901,7 +901,7 @@ func main() {
 	log.Printf("gcg-api: %d cards upstream, %d minted for printings TCGplayer sells no single of (%d unplaced, %d carrying a rarity code this build does not spell)",
 		len(upstream), minted, unplaced, unrated)
 
-	sealed := build.SealedEntries(split.Sealed, build.GroupShelf(groupByID, codes), strings.ToLower)
+	sealed := build.SealedEntries(split.Sealed, build.GroupShelf(groupByID, codes), strings.ToLower, b.SealedIDs())
 	spelled, tokens := foldPromoTypes(cards)
 	log.Printf("promo types: %d spellings folded to %d tokens, each one a slug", spelled, tokens)
 	log.Printf("emitting %d sets, %d card entries over %d products, %d sealed",
@@ -918,8 +918,9 @@ func main() {
 	doc.Lists()
 	doc.DropRepeatedFinishes()
 	doc.DropEmptySets()
+	created := build.AddCreated(doc, b.SealedIDs(), strings.ToLower, build.ProductIDs(catalog.Products))
 	b.Publish(doc, build.Contract{
-		Finishes: catalogFinishes, Split: split, Carried: len(singles),
+		Finishes: catalogFinishes, Split: split, Carried: len(singles), Created: created,
 	})
 }
 

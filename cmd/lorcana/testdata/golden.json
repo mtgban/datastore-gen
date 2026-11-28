@@ -11,7 +11,7 @@
     ],
     "metadata":{"formatVersion":"2.4.0","generatedOn":"2026-10-16T16:43:42","language":"en"},
     "properties":{"color":["Amber","Amethyst","Emerald","Ruby","Sapphire","Steel"],"rarity":["Special","Promo","Quest","Iconic","Enchanted","Epic","Legendary","Super Rare","Rare","Uncommon","Common","None"]},
-    "sealed":[{"id":"1-482406","name":"Disney Lorcana: The First Chapter Booster Pack","setCode":"1","releaseDate":"2023-08-18","image":"https://tcgplayer-cdn.tcgplayer.com/product/482406_400w.jpg","externalLinks":{"tcgPlayerId":482406}}],
+    "sealed":[{"id":"1-482406","name":"Disney Lorcana: The First Chapter Booster Pack","setCode":"1","releaseDate":"2023-08-18","image":"https://tcgplayer-cdn.tcgplayer.com/product/482406_400w.jpg","externalLinks":{"tcgPlayerId":482406},"identifiers":{"csiId":"381200","mcmId":"722300","tcgplayerProductId":"482406"}},{"id":"1-disney-lorcana-the-first-chapter-booster-box-japanese","name":"Disney Lorcana: The First Chapter Booster Box (Japanese)","setCode":"1","releaseDate":"","image":"","externalLinks":{},"identifiers":{"csiId":"381234","mcmId":"722345"}}],
     "sets":{"1":{"name":"The First Chapter","releaseDate":"2023-08-18"},"8":{"name":"Reign of Jafar","releaseDate":"2025-05-30"},"DLPC":{"name":"Disney Lorcana Promo Cards","releaseDate":"2023-07-01","type":"promo"},"G17690":{"name":"D23 Promos","releaseDate":"2022-09-11","type":"promo"}}
   }
 }

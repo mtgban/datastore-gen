@@ -1151,7 +1151,7 @@ func main() {
 			mintedCards, len(mintableOrder), unspellable)
 	}
 
-	sealed := build.SealedEntries(split.Sealed, build.GroupShelf(groupByID, codes), strings.ToLower)
+	sealed := build.SealedEntries(split.Sealed, build.GroupShelf(groupByID, codes), strings.ToLower, b.SealedIDs())
 	dropped, tokens := foldPromoTypes(cards)
 	log.Printf("promo types: %d labels dropped as the printing's own facts, %d tokens left, each one a slug", dropped, tokens)
 	log.Printf("emitting %d sets, %d card entries over %d products (%d not in English), %d sealed",
@@ -1180,8 +1180,9 @@ func main() {
 		doc.Cards = kept
 	}
 	doc.DropEmptySets()
+	created := build.AddCreated(doc, b.SealedIDs(), strings.ToLower, build.ProductIDs(catalog.Products))
 	b.Publish(doc, build.Contract{
-		Finishes: catalogFinishes, Split: split, Carried: len(singles),
+		Finishes: catalogFinishes, Split: split, Carried: len(singles), Created: created,
 	})
 }
 

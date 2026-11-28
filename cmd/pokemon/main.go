@@ -1402,7 +1402,7 @@ func main() {
 
 	sealed := build.SealedEntries(split.Sealed, func(product tcgplayer.Product) (string, string) {
 		return setCodeFor(product), releaseDates[product.GroupID]
-	}, emit.IDStem)
+	}, emit.IDStem, b.SealedIDs())
 	// The set's own size, which is the total its cards print beside their
 	// number. It is read back off the finished cards rather than from the
 	// catalog, which publishes no size, so the minted entries count too;
@@ -1460,7 +1460,8 @@ func main() {
 	doc.DropEmptySets()
 	log.Printf("types: %d printings typed by tcgdex, %d by the catalog's Card Type",
 		cardTypes.fromTcgdex, cardTypes.fromCatalog)
+	created := build.AddCreated(doc, b.SealedIDs(), emit.IDStem, build.ProductIDs(catalog.Products))
 	b.Publish(doc, build.Contract{
-		Finishes: catalogFinishes, Split: split, Carried: len(singles),
+		Finishes: catalogFinishes, Split: split, Carried: len(singles), Created: created,
 	})
 }
