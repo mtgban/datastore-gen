@@ -175,3 +175,18 @@ func TestGuardRefusesWithTheCheckNamed(t *testing.T) {
 func envelope(payload string) []byte {
 	return []byte(`{"meta":{"date":"2026-09-24","version":"1"},"data":` + payload + `}`)
 }
+
+// TestCountLeavesOutWhatOnlyTheSealedIDsList pins that a sealed product
+// TCGplayer does not sell is not counted: the ids file is optional, and a
+// build without it must not read as one that lost those products.
+func TestCountLeavesOutWhatOnlyTheSealedIDsList(t *testing.T) {
+	got, err := Count(envelope(`{"cards":[{"setCode":"A"}],"sealed":[{},` +
+		`{"externalLinks":{"tcgPlayerId":9},"identifiers":{"tcgplayerProductId":"9","mcmId":"1"}},` +
+		`{"externalLinks":{},"identifiers":{"mcmId":"2"}}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Sealed != 2 {
+		t.Errorf("Count sealed = %d, want 2", got.Sealed)
+	}
+}
