@@ -269,6 +269,20 @@ the bucket beside the datastore, one object per upstream, listed in
 cache. Every builder takes `-against`, `-against-tolerance` and
 `-baseline-fit`.
 
+Every builder also takes `-sealed-ids <file>`, which is optional: the list
+of a game's sealed products that the repository `mtgban/non-mtg-sealed`
+publishes beside each datastore at
+`b2://mtgban-datastore/<game>/sealed/sealed-ids.json.xz`. With it, each sealed
+entry carries `identifiers` (its TCGplayer product id and its ids at
+Cardmarket, CardTrader, CoolStuffInc, Star City Games and Miniature
+Market, as far as the list holds them), and the products TCGplayer does
+not sell are published as sealed entries of their own. Those ids are
+reviewed in that repository; this one only reads them. A build without
+the file, or with one it cannot read, publishes what it would have
+without, and the publish workflow builds without it whenever the bucket
+has none, raising a warning on the run when the bucket had one the build
+could not read. See `docs/sealed-store-ids.md`.
+
 The dump itself is written by tcgdumper
 (github.com/mtgban/go-tcgplayer/cmd/tcgdumper) and published nightly beside
 each datastore at `b2://mtgban-datastore/<game>/tcgplayer-catalog.json.xz`.
@@ -282,7 +296,10 @@ B2, builds the datastore, compresses it, and uploads it to
 `b2://mtgban-datastore/<game>/<game>.json.xz`. Consumers decompress by
 suffix, so the extension matters. It needs the secrets
 `B2_APPLICATION_KEY_ID_DATASTORE` and `B2_APPLICATION_KEY_DATASTORE`, an
-application key allowed to write that bucket, and `BAN_SECRET`, which
+application key allowed to write that bucket and to list its files as
+well as read them (the sealed ids are looked for in a listing, so without
+`listFiles` every game's publish fails at the fetch; the tagging and
+measure workflows use the same key), and `BAN_SECRET`, which
 signs the request asking `<game>.mtgban.com` to reload what it uploaded. It
 reads the repository variables `DATASTORE_LORCANA`, for the LorcanaJSON
 location, and `RELOAD_GAMES`, the games whose site is told to reload.
