@@ -35,7 +35,15 @@ Two corollaries shape every change:
   number, the TCGplayer product id and the printing name, by rule, every
   build. There is no id map to maintain and there must never be one; a rare
   respelling when a finish is renamed is accepted rather than carried. A
-  consumer reads the fields, never the shape of an id.
+  consumer reads the fields, never the shape of an id. That holds for a
+  sealed product TCGplayer does not sell too: its id is minted from its set
+  code and its name, by rule, every build. What a sealed product carries
+  beside its id, its store ids (`mcmId`, `cardtraderId`, `csiId`, `scgId`,
+  `miniaturemarketId`) and the products TCGplayer does not sell at all, is
+  not decided here: it is read from the list `mtgban/non-mtg-sealed`
+  publishes (`-sealed-ids`), where it is reviewed, and nothing in this
+  repository maintains it. A wrong store id is fixed there, never patched
+  here (`docs/sealed-store-ids.md`).
 - **The catalog decides the finishes.** A printing TCGplayer prices a sku
   for exists; one it does not is not invented from upstream. Upstream
   supplies annotation (a printing id, a clean image, a release date) and the
@@ -61,6 +69,8 @@ internal/build         what every builder's main does alike: the common
                        coverage, the set and sealed entries, and the tail
                        that encodes, fits, re-reads, guards and writes
 internal/baseline      the guard that refuses a build which lost too much
+internal/sealedids     the reader of mtgban/non-mtg-sealed's list of a
+                       game's sealed products and their store ids
 internal/naming        the qualifier reading Gundam and Palworld share: a
                        product name split into base and qualifiers, and the
                        qualifiers that echo a field or name a provenance
@@ -152,6 +162,13 @@ public URL or the live API, asked through `emit.Upstream`, which retries a
 blip and, given `-upstream-cache <dir>`, falls back on the last response
 that read; the publish carries those caches in the bucket, one per object
 in `games.sh`'s `cached_objects`. Full list in `SPECIFICATIONS.md`.
+
+Every builder also takes `-sealed-ids`, optional: the list of the game's
+sealed products and their store ids that `mtgban/non-mtg-sealed` publishes
+as `<game>/sealed/sealed-ids.json.xz` in the same bucket (`games.sh`'s
+`optional_objects`). The publish builds without it when the bucket has
+none, and never uploads it back. Measure with the same file on both sides,
+held still like any upstream; `docs/sealed-store-ids.md` has the commands.
 
 **Never measure on a stale catalog.** The catalog changes nightly, and a
 finding measured against last week's dump is confidently wrong ("34 Palworld

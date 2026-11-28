@@ -206,6 +206,31 @@ reach a builder, structurally, because TCGplayer files supplies under a
 category of their own. Do not add a name filter for accessories; a check
 in 2026-09 found 128 of 130 names such a filter flags are real product.
 
+Given `-sealed-ids` (§5), every sealed entry also carries `identifiers`,
+an object of strings under go-mtgban's identifier names: a TCGplayer
+product's entry holds its `tcgplayerProductId` (always, the product id as
+a decimal string) and whichever of `mcmId`, `cardtraderId`, `csiId`,
+`scgId` and `miniaturemarketId` the file lists for it. Without the flag,
+or with a file the build cannot read, no entry carries the key.
+
+The file also lists products TCGplayer does not sell, with no
+`tcgplayerProductId`. Each becomes a sealed entry of its own, after the
+catalog's, in set code then name order: `name` and `setCode` are the
+file's, `releaseDate` and `image` are empty, `externalLinks` is `{}` and
+`identifiers` holds the store ids alone. Its `id` is minted from set and
+name: the set code as the game stems it (`emit.IDStem` in Pokemon, lower
+case elsewhere), a dash, and the name lowered with every run of anything
+but `a-z` and `0-9` folded to one dash (`gd01-newtype-rising-booster-box-japanese`).
+One is set aside, and named in the log with the reason, when its set is
+not in the document (unknown set), its name folds to nothing or to digits
+alone (unusable name), a sealed entry already in the same set has a name
+that folds the same, case and punctuation aside (name taken), or its id
+is already a sealed entry's or a card's (a printing's uuid too, in Lorcana
+and Riftbound) or another list-only product mints it too, when every one
+of them is set aside (id taken).
+Where the ids come from, and what each failure does:
+`docs/sealed-store-ids.md`.
+
 ### 2.4 Ids
 
 An id is generative: spelled from the number, the product and the printing
@@ -251,7 +276,9 @@ the catalog's `Domain`. One the catalog files with no number carries
 neither `publicCode` nor `number`. The
 sealed products at `blades[].sealed.items[]` are ours alone and carry only
 the shared names: `id`, `name`, `setCode`, `releaseDate`, `image` and
-`externalLinks.tcgPlayerId`. There is no `cards` key at any level;
+`externalLinks.tcgPlayerId`, and `identifiers` under `-sealed-ids`; the
+products only that file lists join them as §2.3 says, once the cards'
+ids and their printings' uuids are final. There is no `cards` key at any level;
 `internal/vocabulary`, `internal/datastorediff` and `internal/baseline`
 (through a reader the builder supplies) walk the path.
 
@@ -386,7 +413,10 @@ card TCGplayer listed twice, published and logged; a card in an unknown
 set; a product emitting a
 finish twice or emitting a set of finishes other than the catalog's skus
 for it (**coverage, the zero-skip invariant**); a sealed entry missing its
-identity or its set; a set holding no card and no sealed product, which
+identity or its set (its identity is the TCGplayer product it links or,
+with no `tcgPlayerId` and no `tcgplayerProductId`, a store id from
+`identifiers`); a sealed entry whose `identifiers` name a product other
+than the one it links; a set holding no card and no sealed product, which
 every builder drops and logs before encoding, so meeting one is a build's
 own bug; a build whose every priced printing has no image, which is a
 broken image link (one printing without is logged, not refused). Per game
@@ -409,7 +439,12 @@ previous baseline, refuse a card or sealed total that fell by more than
 holds no card any more, or a set that lost more than half, counting as held
 the cards a set had that the build still carries under another set (by
 `Identity`: product and finish, or the id where nothing sells it); log
-every other per-set drop and every move. Write `-baseline-fit`
+every other per-set drop and every move. The sealed total leaves out the
+entries only `-sealed-ids` lists (no `tcgPlayerId`, some `identifiers`):
+that file is optional, and a night built without it has lost nothing the
+catalog sells. The sealed recount in the tail demands the catalog's sealed
+products plus exactly the entries the file added (`build.CheckSealed`).
+Write `-baseline-fit`
 only when the build holds at least as much as the baseline, so the baseline
 only ever moves forward.
 
@@ -421,7 +456,23 @@ breaks a shared `displayOrder` by name.
 
 Common flags: `-tcg-catalog <file>` (required), `-o <file>` (stdout by
 default), `-against <baseline.json>`, `-against-tolerance <fraction>`
-(0.01), `-baseline-fit <path>`.
+(0.01), `-baseline-fit <path>`, `-sealed-ids <file>` (optional).
+
+`-sealed-ids` reads the list of a game's sealed products that the
+repository `mtgban/non-mtg-sealed` publishes to the bucket as
+`<game>/sealed/sealed-ids.json.xz`: set code, then product name, then that
+product's identifiers, every value a string. The ids are decided and
+reviewed there, and nothing here edits them. A build never waits on it.
+Without the flag the build publishes what it did before, and logs
+nothing of it; with a file it cannot read (bad JSON, `null` in place of
+an object, a key given twice at any level, an empty set code or name, a
+known identifier whose value is not a string, a product with no
+identifiers, a `tcgplayerProductId` that is not a positive decimal or is
+listed twice) it logs `sealed ids: ...; building without store ids` and
+publishes as though it had none. An identifier under an unknown name, or
+a store id empty or with space at either end, is dropped alone and
+counted in one line; leading zeros are kept. A file it reads logs
+`sealed ids: read N products, M of them not sold by TCGplayer`.
 
 | game | category | upstream | upstream flags | what upstream adds |
 |---|---|---|---|---|
@@ -536,23 +587,44 @@ a discriminator that has to be fixed in eleven places is fixed in none.
 **`internal/build`** — `Game`, `Build`, `Start`, `ReadCatalog`,
 `LogCatalogf`, `GroupsByID`, `SplitProducts`, `Split`, `Coverage`,
 `LogCoverage`, `ProductsIn`, `Sets`, `SetTally`, `SealedEntries`,
-`GroupShelf`, `Contract`, `Publish`, `Encode`, `Write`. What every
+`GroupShelf`, `SealedIDs`, `CreatedSealed`, `AddCreated`, `ItemIDs`,
+`ProductIDs`, `Contract`, `CheckSealed`, `Publish`, `Encode`, `Write`. What every
 builder's main does alike: the common flags (`-o`, `-tcg-catalog`,
-`-upstream-cache`, `-against`, `-against-tolerance`, `-baseline-fit`), the
+`-upstream-cache`, `-against`, `-against-tolerance`, `-baseline-fit`,
+`-sealed-ids`), the
 catalog read, the split into singles, sealed and unpriced, the coverage
-contract, the set and sealed entries (`emit.Set`, `emit.Sealed`), and the
+contract, the set and sealed entries (`emit.Set`, `emit.Sealed`, each
+sealed entry with the identifiers `-sealed-ids` holds for it), the
+entries for the products only that file lists (`CreatedSealed`, which
+`AddCreated` calls on a typed document and Lorcana and Riftbound call with
+`ItemIDs` of their cards), and the
 tail (encode, plain quotes, `FitInto`, re-read, sealed recount, baseline
 guard, write). The builder calls each piece where its log goes, so the
 logs read as they did. Lorcana and riftbound take the flags, the catalog
-read, `Encode` and `Write`, and read their own shapes back.
+read, `SealedIDs`, `CreatedSealed`, `ItemIDs`, `CheckSealed`, `Encode` and
+`Write`, and read their own shapes back.
 
 **`internal/validate`** — `Rules`, `Card`, `Sealed`, `Counts`, `Datastore`,
 `SetCode`. The re-read of a built file six builders share (lorcana and
 riftbound read their own shapes): the shared checks once, and each game's
-identity fields, minted key and own checks as its `Rules`.
+identity fields, minted key and own checks as its `Rules`. A `Sealed`
+carries its `Identifiers`, which is what lets a product only the sealed
+ids list pass as identified.
+
+**`internal/sealedids`**, with `Read`, `IDs`, `Created`, `TCGplayer` and
+`IsStore`, reads the `-sealed-ids` file (§5) and refuses a malformed one
+whole, dropping alone an id it cannot use. `IDs.Identifiers(productID)`
+answers a TCGplayer product's identifiers, its own id included;
+`IDs.Created()` lists the products with no `tcgplayerProductId`, sorted by
+set code then name; `IDs.Unused()` the TCGplayer product ids no sealed
+entry asked for; `IDs.Listed()` and `IDs.Dropped()` what the file held and
+what was dropped, for the log. A nil `IDs`, which is what a build without
+the file holds, answers nothing.
 
 **`internal/baseline`** — `Counts`, `Count`, `Identity`, `MinLoss`, `Reader`, `Regression`,
-`Options{Against, Tolerance, FitPath, Unit}`, `Guard`. Riftbound hands
+`Options{Against, Tolerance, FitPath, Unit}`, `Guard`, and `CountSealed` over
+`SealedEntry`, which leaves out the sealed entries only the sealed ids list
+(§4). Riftbound hands
 `Guard` a reader of its own for its shape. `Count` peels through
 `emit.Unwrap`, so a baseline that is not an envelope stops the build at
 `-against`: "not a datastore envelope".
@@ -606,13 +678,25 @@ running side by side,
    `<game>/<game>.json.xz` to seed one, else nothing;
 3. the game's upstream caches (`<game>/<object>.json.xz` for each of its
    `cached_objects`, missing until its first publish); Lorcana, One Piece
-   and Pokemon: the required `<game>/cardmarket_catalog.json.xz`;
+   and Pokemon: the required `<game>/cardmarket_catalog.json.xz`; and the
+   game's `optional_objects`, today `<game>/sealed/sealed-ids.json.xz`
+   (`fetch_optional`): the bucket listing is read first, so an object it
+   lacks is said and the game builds without it, while a listing that
+   fails three tries running, or an object listed that will not download
+   or decompress, fails that game's publish and leaves its last datastore
+   up;
 4. `bin/<game> -tcg-catalog tcgplayer-catalog.json [-against
    previous.json] [-lorcana …] -upstream-cache . [-cardmarket-catalog …]
-   -baseline-fit baseline.fit -o <game>.json`;
+   [-sealed-ids sealed-ids.json] -baseline-fit baseline.fit -o <game>.json`,
+   `-sealed-ids` only when step 3 left the file on disk, its log kept in
+   `build.log`, which raises a `::warning::` naming the game when the file
+   was on disk and the log says the build went without store ids
+   (`warn_sealed_ids_unread`);
 5. `STORE_DIR="$PWD" bin/vocabulary.test -test.run TestPublishedVocabulary`;
 6. `xz -9`, upload `<game>/<game>.json.xz`, and the same bytes as
-   `<game>/<game>.baseline.json.xz` only when `baseline.fit` exists;
+   `<game>/<game>.baseline.json.xz` only when `baseline.fit` exists; the
+   upstream caches go back up, the optional objects never do, being
+   `mtgban/non-mtg-sealed`'s;
 7. optionally tell `https://<game>.mtgban.com/api/load/datastore` to
    reload, signed with `BAN_SECRET`, for the games in `RELOAD_GAMES`.
 
@@ -624,7 +708,12 @@ every commit, builds each touched game at the commit and at its parent on
 one catalog and one set of upstream responses, runs `datastorediff`, and
 tags the commit `<game>-vN` with the one-line difference when there is
 one. A change under `internal/`, `go.mod` or `go.sum` counts as touching
-every game.
+every game. An optional object is fetched the same way as in the publish,
+pinned only when the bucket had it, and handed to a commit's build only
+when that commit's `cmd/<game>/main.go` or `internal/build/build.go` names
+the flag, so a parent from before `-sealed-ids` builds as it always did.
+`measure.yml` (`pr-measure.sh`) fetches and builds through the same
+`games.sh` functions, so it does the same.
 
 ## 8. The consumer's contract
 
