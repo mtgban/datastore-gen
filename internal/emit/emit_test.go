@@ -758,3 +758,29 @@ func TestCardEncodesInDeclaredOrder(t *testing.T) {
 		t.Errorf("encoded %s, want %s", got, want)
 	}
 }
+
+// TestSealedIdentifiers pins the identifiers object after externalLinks,
+// and its absence when the build was given no ids.
+func TestSealedIdentifiers(t *testing.T) {
+	with := Sealed{
+		ExternalLinks: Links{TCGPlayerID: 5},
+		Identifiers:   map[string]string{"tcgplayerProductId": "5", "mcmId": "7"},
+	}
+	encoded, err := json.Marshal(with)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `"externalLinks":{"tcgPlayerId":5},"identifiers":{"mcmId":"7","tcgplayerProductId":"5"}}`
+	if !bytes.HasSuffix(encoded, []byte(want)) {
+		t.Errorf("encoded %s, want it to end %s", encoded, want)
+	}
+
+	encoded, err = json.Marshal(Sealed{ExternalLinks: Links{TCGPlayerID: 5}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want = `{"id":"","name":"","setCode":"","releaseDate":"","image":"","externalLinks":{"tcgPlayerId":5}}`
+	if string(encoded) != want {
+		t.Errorf("encoded %s, want %s", encoded, want)
+	}
+}
