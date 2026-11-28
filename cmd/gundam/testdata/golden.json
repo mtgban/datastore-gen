@@ -17,6 +17,6 @@
       {"id":"gd01-020","name":"Anksha","setCode":"GD01","number":"GD01-020","rarity":"Common","finish":"Normal","type":"UNIT","color":"Blue","colors":["Blue"]},
       {"id":"gd01-073-premium-card-collection-02_holofoil","name":"Sword Strike Gundam","setCode":"GCG-PR","number":"GD01-073","rarity":"Uncommon","finish":"Holofoil","variant":"Premium Card Collection 02","promoTypes":["premiumcardcollection"],"type":"Unit","color":"White","colors":["White"]}
     ],
-    "sealed":[{"id":"gd01-619067","name":"Newtype Rising Booster Pack","setCode":"GD01","releaseDate":"2025-07-25","image":"https://tcgplayer-cdn.tcgplayer.com/product/619067_400w.jpg","externalLinks":{"tcgPlayerId":619067}}]
+    "sealed":[{"id":"gd01-619067","name":"Newtype Rising Booster Pack","setCode":"GD01","releaseDate":"2025-07-25","image":"https://tcgplayer-cdn.tcgplayer.com/product/619067_400w.jpg","externalLinks":{"tcgPlayerId":619067},"identifiers":{"csiId":"401200","mcmId":"812300","tcgplayerProductId":"619067"}},{"id":"gd01-newtype-rising-booster-box-japanese","name":"Newtype Rising Booster Box (Japanese)","setCode":"GD01","releaseDate":"","image":"","externalLinks":{},"identifiers":{"csiId":"401234","mcmId":"812345"}}]
   }
 }

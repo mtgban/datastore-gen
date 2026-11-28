@@ -20,11 +20,13 @@ import (
 	"os"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/mtgban/datastore-gen/internal/baseline"
 	"github.com/mtgban/datastore-gen/internal/emit"
 	"github.com/mtgban/datastore-gen/internal/handtable"
+	"github.com/mtgban/datastore-gen/internal/sealedids"
 	"github.com/mtgban/datastore-gen/internal/validate"
 	"github.com/mtgban/datastore-gen/internal/vocabulary"
 
@@ -65,6 +67,12 @@ type Build struct {
 	Tolerance float64
 	// BaselineFit is written when the build is fit to become the baseline.
 	BaselineFit string
+	// SealedIDsPath is mtgban/non-mtg-sealed's list of the game's sealed
+	// products, or "" for none.
+	SealedIDsPath string
+
+	sealedIDs     *sealedids.IDs
+	sealedIDsRead bool
 }
 
 // Start adds the flags every build takes to the ones the builder defined,
@@ -85,6 +93,7 @@ func start(game Game, fs *flag.FlagSet, args []string) (*Build, error) {
 	fs.StringVar(&b.Against, "against", "", "baseline datastore to compare against; refuses a build that lost a large share of it")
 	fs.Float64Var(&b.Tolerance, "against-tolerance", 0.01, "the share of its cards or sealed products a build may lose")
 	fs.StringVar(&b.BaselineFit, "baseline-fit", "", "write this file when the build is fit to become the baseline the next build compares against")
+	fs.StringVar(&b.SealedIDsPath, "sealed-ids", "", "mtgban/non-mtg-sealed's store ids and products for the game's sealed side; a build without it, or with one it cannot read, publishes none")
 	if err := fs.Parse(args); err != nil {
 		return nil, err
 	}
@@ -92,6 +101,49 @@ func start(game Game, fs *flag.FlagSet, args []string) (*Build, error) {
 		return nil, fmt.Errorf("-tcg-catalog is required: the dump carries %s", cmp.Or(game.Carries, "the printings and the ids"))
 	}
 	return b, nil
+}
+
+// SealedIDs reads the -sealed-ids file, once. A file it cannot read is
+// logged and the build goes on without store ids: the list is annotation,
+// and one bad edit to it must not stop the game.
+func (b *Build) SealedIDs() *sealedids.IDs {
+	if b.sealedIDsRead {
+		return b.sealedIDs
+	}
+	b.sealedIDsRead = true
+	ids, err := sealedids.Read(b.SealedIDsPath)
+	if err != nil {
+		log.Printf("sealed ids: %v; building without store ids", err)
+		return nil
+	}
+	b.sealedIDs = ids
+	if ids != nil {
+		products, unsold := ids.Listed()
+		log.Printf("sealed ids: read %d products, %d of them not sold by TCGplayer", products, unsold)
+		if dropped := ids.Dropped(); len(dropped) > 0 {
+			log.Printf("sealed ids: %d identifiers dropped, an unknown name or a store id empty or padded: %s",
+				len(dropped), capped(dropped))
+		}
+	}
+	return ids
+}
+
+// capped joins the first ten items and counts the rest.
+func capped(items []string) string {
+	const shown = 10
+	if len(items) <= shown {
+		return strings.Join(items, ", ")
+	}
+	return fmt.Sprintf("%s and %d more", strings.Join(items[:shown], ", "), len(items)-shown)
+}
+
+// ProductIDs are the catalog's product ids, for CreatedSealed.
+func ProductIDs(products []tcgplayer.Product) map[int]bool {
+	out := make(map[int]bool, len(products))
+	for _, product := range products {
+		out[product.ProductID] = true
+	}
+	return out
 }
 
 // ReadCatalog reads the catalog dump, refusing one for another category.
@@ -284,9 +336,9 @@ func GroupShelf(groupByID map[int]tcgplayer.Group, codes map[int]string) Shelf {
 }
 
 // SealedEntries are the sealed products' entries in product id order, each
-// filed by shelf and identified by stem of its set code and its product id.
-// It sorts products in place.
-func SealedEntries(products []tcgplayer.Product, shelf Shelf, stem func(string) string) []*emit.Sealed {
+// filed by shelf, identified by stem of its set code and its product id, and
+// carrying the identifiers ids holds for it. It sorts products in place.
+func SealedEntries(products []tcgplayer.Product, shelf Shelf, stem func(string) string, ids *sealedids.IDs) []*emit.Sealed {
 	sort.Slice(products, func(i, j int) bool {
 		return products[i].ProductID < products[j].ProductID
 	})
@@ -300,9 +352,148 @@ func SealedEntries(products []tcgplayer.Product, shelf Shelf, stem func(string) 
 			ReleaseDate:   releaseDate,
 			Image:         emit.ImageURL(product.ImageURL),
 			ExternalLinks: emit.Links{TCGPlayerID: product.ProductID},
+			Identifiers:   ids.Identifiers(product.ProductID),
 		})
 	}
 	return sealed
+}
+
+// CreatedSealed appends an entry, id minted from set and name, for each
+// product only ids lists; one it cannot publish as it stands is set aside
+// and named with why. It first names the listed products no sealed entry
+// asked for: gone from catalog, or held there as cards.
+func CreatedSealed(sealed []*emit.Sealed, ids *sealedids.IDs, sets func(code string) bool, stem func(string) string, taken map[string]bool, catalog map[int]bool) []*emit.Sealed {
+	var gone, cards []string
+	for _, productID := range ids.Unused() {
+		if catalog[productID] {
+			cards = append(cards, strconv.Itoa(productID))
+		} else {
+			gone = append(gone, strconv.Itoa(productID))
+		}
+	}
+	if len(gone) > 0 {
+		log.Printf("sealed ids: %d products the catalog no longer has: %s", len(gone), capped(gone))
+	}
+	if len(cards) > 0 {
+		log.Printf("sealed ids: %d listed products the catalog sells as cards: %s", len(cards), capped(cards))
+	}
+	created := ids.Created()
+	if len(created) == 0 {
+		return sealed
+	}
+	usedIDs := map[string]bool{}
+	// Keyed by slug, so a case or punctuation variant of a name is the name.
+	type shelved struct{ code, slug string }
+	names := map[shelved]bool{}
+	for _, entry := range sealed {
+		usedIDs[entry.ID] = true
+		names[shelved{entry.SetCode, createdSlug(entry.Name)}] = true
+	}
+	mintedIDs := make([]string, len(created))
+	why := make([]string, len(created))
+	minted := map[string]int{}
+	for i, product := range created {
+		slug := createdSlug(product.Name)
+		mintedIDs[i] = stem(product.SetCode) + "-" + slug
+		switch {
+		case !sets(product.SetCode):
+			why[i] = "unknown set"
+		case strings.Trim(slug, "0123456789") == "":
+			why[i] = "unusable name"
+		case names[shelved{product.SetCode, slug}]:
+			why[i] = "name taken"
+		case usedIDs[mintedIDs[i]] || taken[mintedIDs[i]]:
+			why[i] = "id taken"
+		default:
+			minted[mintedIDs[i]]++
+		}
+	}
+	var setAside []string
+	for i, product := range created {
+		// Every product minting one id is set aside, so adding a name can
+		// never move an id from one product to another.
+		if why[i] == "" && minted[mintedIDs[i]] > 1 {
+			why[i] = "id taken"
+		}
+		if why[i] != "" {
+			setAside = append(setAside, fmt.Sprintf("%s %q (%s)", product.SetCode, product.Name, why[i]))
+			continue
+		}
+		sealed = append(sealed, &emit.Sealed{
+			ID:          mintedIDs[i],
+			Name:        product.Name,
+			SetCode:     product.SetCode,
+			Identifiers: product.Identifiers,
+		})
+	}
+	if len(setAside) > 0 {
+		log.Printf("sealed ids: %d listed products not published: %s", len(setAside), capped(setAside))
+	}
+	return sealed
+}
+
+// createdSlug lowercases a name and folds each run of anything but a-z and
+// 0-9 into one dash, trimmed.
+func createdSlug(name string) string {
+	var out strings.Builder
+	dash := false
+	for _, r := range strings.ToLower(name) {
+		if ('a' <= r && r <= 'z') || ('0' <= r && r <= '9') {
+			if dash && out.Len() > 0 {
+				out.WriteByte('-')
+			}
+			dash = false
+			out.WriteRune(r)
+			continue
+		}
+		dash = true
+	}
+	return out.String()
+}
+
+// AddCreated appends the products ids alone lists to a document whose
+// cards and sets are final, and returns how many it published, for the
+// sealed contract; catalog is ProductIDs of the catalog.
+func AddCreated(doc *emit.Datastore, ids *sealedids.IDs, stem func(string) string, catalog map[int]bool) int {
+	before := len(doc.Sealed)
+	var cardIDs map[string]bool
+	if len(ids.Created()) > 0 {
+		cardIDs = make(map[string]bool, len(doc.Cards))
+		for _, card := range doc.Cards {
+			cardIDs[card.ID] = true
+		}
+	}
+	doc.Sealed = CreatedSealed(doc.Sealed, ids, func(code string) bool {
+		_, found := doc.Sets[code]
+		return found
+	}, stem, cardIDs, catalog)
+	return len(doc.Sealed) - before
+}
+
+// ItemIDs are the ids a document of upstream items holds, for
+// CreatedSealed: each item's id and each of its printings' uuids.
+func ItemIDs(items []any) map[string]bool {
+	out := map[string]bool{}
+	for _, raw := range items {
+		item, _ := raw.(map[string]any)
+		if id, found := item["id"]; found {
+			out[fmt.Sprint(id)] = true
+		}
+		switch printings := item["printings"].(type) {
+		case []emit.Printing:
+			for _, printing := range printings {
+				out[printing.ID] = true
+			}
+		case []any:
+			for _, raw := range printings {
+				printing, _ := raw.(map[string]any)
+				if id, found := printing["id"]; found {
+					out[fmt.Sprint(id)] = true
+				}
+			}
+		}
+	}
+	return out
 }
 
 // Contract is what Publish checks a document's re-read against.
@@ -313,6 +504,26 @@ type Contract struct {
 	Split Split
 	// Carried is how many card products the entries carry.
 	Carried int
+	// Created is how many sealed entries the ids file alone gave, from
+	// AddCreated.
+	Created int
+}
+
+// checkSealed is the sealed side's coverage contract: no rule can lose a
+// sealed product, but an edit can, and the card side's check is blind to it.
+func (c Contract) checkSealed(counted int) error {
+	return CheckSealed(counted, c.Split.Products-c.Carried-len(c.Split.Unpriced), c.Created)
+}
+
+// CheckSealed refuses a sealed count other than the catalog's sealed
+// products and the ones the sealed ids alone added: the recount every
+// builder's tail makes.
+func CheckSealed(counted, catalog, created int) error {
+	if counted != catalog+created {
+		return fmt.Errorf("%d sealed products emitted but the catalog types %d as something other than a card and the sealed ids add %d; refusing to publish",
+			counted, catalog, created)
+	}
+	return nil
 }
 
 // Publish encodes the document, re-reads it against the coverage contract
@@ -333,14 +544,8 @@ func (b *Build) Publish(doc *emit.Datastore, c Contract) {
 		log.Fatalf("emitted %d cards, %d sealed but read back %d, %d; refusing to publish",
 			len(doc.Cards), len(doc.Sealed), counted.Cards, counted.Sealed)
 	}
-	// The coverage contract for the sealed side. Sealed is everything the
-	// catalog does not type as a single, so it cannot lose a product to a
-	// rule that did not know what to do with it; it can lose one to an
-	// edit, which the card side's invariant is blind to.
-	wantSealed := c.Split.Products - c.Carried - len(c.Split.Unpriced)
-	if counted.Sealed != wantSealed {
-		log.Fatalf("%d sealed products emitted but the catalog types %d as something other than a card; refusing to publish",
-			counted.Sealed, wantSealed)
+	if err := c.checkSealed(counted.Sealed); err != nil {
+		log.Fatalln(err)
 	}
 	b.Write(buf)
 }

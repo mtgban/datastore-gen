@@ -44,3 +44,20 @@ func TestSharedChecksReadRiftbound(t *testing.T) {
 		}
 	}
 }
+
+// TestCountLeavesOutWhatOnlyTheSealedIDsList pins the baseline count of the
+// gallery: a sealed product only the sealed ids list is not counted, so a
+// build without the file does not read as one that lost it.
+func TestCountLeavesOutWhatOnlyTheSealedIDsList(t *testing.T) {
+	data := []byte(`{"meta":{"date":"2026-11-27","version":"1"},"data":{"pageProps":{"page":{"blades":[{"type":"riftboundCardGallery",` +
+		`"cards":{"items":[{"id":"unl-001-219","set":{"value":{"id":"UNL"}},"externalLinks":{"tcgPlayerId":100}}]},` +
+		`"sealed":{"items":[{"id":"unl-900","externalLinks":{"tcgPlayerId":900},"identifiers":{"tcgplayerProductId":"900","mcmId":"1"}},` +
+		`{"id":"unl-booster-box-chinese","externalLinks":{},"identifiers":{"mcmId":"2"}}]}}]}}}}`)
+	got, err := countDatastore(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Cards != 1 || got.Sealed != 1 {
+		t.Errorf("countDatastore = %d cards, %d sealed, want 1 and 1", got.Cards, got.Sealed)
+	}
+}

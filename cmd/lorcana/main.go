@@ -91,6 +91,7 @@ import (
 	"github.com/mtgban/datastore-gen/internal/build"
 	"github.com/mtgban/datastore-gen/internal/emit"
 	"github.com/mtgban/datastore-gen/internal/handtable"
+	"github.com/mtgban/datastore-gen/internal/sealedids"
 	"github.com/mtgban/datastore-gen/internal/validate"
 	"github.com/mtgban/go-cardmarket"
 	"github.com/mtgban/go-tcgplayer"
@@ -1552,6 +1553,7 @@ func main() {
 	}
 	log.Printf("sets: %d given a baseSetSize beside upstream's cardCounts", sized)
 	var sealedItems []*emit.Sealed
+	sealedIDs := b.SealedIDs()
 	for _, group := range groups {
 		var count int
 		for _, product := range productsByGroup[group.GroupID] {
@@ -1565,6 +1567,7 @@ func main() {
 				ReleaseDate:   group.ReleaseDate(),
 				Image:         emit.ImageURL(product.ImageURL),
 				ExternalLinks: emit.Links{TCGPlayerID: product.ProductID},
+				Identifiers:   sealedIDs.Identifiers(product.ProductID),
 			})
 			count++
 		}
@@ -1592,13 +1595,14 @@ func main() {
 			log.Printf("%s (%s): set minted for %d products", group.Name, code, count)
 		}
 	}
-	if len(sealedItems) > 0 {
-		doc["sealed"] = sealedItems
-	}
 	log.Printf("sealed: %d products", len(sealedItems))
 	published, _ := doc["cards"].([]any)
 	emit.AsList(published, "color", "colors")
 	emit.DropEmptySets(sets, emit.SetsInUse(published, sealedItems))
+	sealedItems, created := createdSealed(sealedItems, sealedIDs, sets, published, build.ProductIDs(catalog.Products))
+	if len(sealedItems) > 0 {
+		doc["sealed"] = sealedItems
+	}
 	doc["properties"] = properties
 	buf := b.Encode(doc)
 
@@ -1637,12 +1641,22 @@ func main() {
 	// invariant being blind to them. Counting the emitted products back
 	// against the catalog total is what says so.
 	wantSealed := len(catalog.Products) - singles
-	if counted.sealed != wantSealed {
-		log.Fatalf("%d sealed products emitted but the catalog types %d as something other than a card; refusing to publish",
-			counted.sealed, wantSealed)
+	if err := build.CheckSealed(counted.sealed, wantSealed, created); err != nil {
+		log.Fatalln(err)
 	}
 
 	b.Write(buf)
+}
+
+// createdSealed appends the products only ids lists, kept off every id the
+// cards and their printings hold, and says how many it added.
+func createdSealed(sealed []*emit.Sealed, ids *sealedids.IDs, sets map[string]any, cards []any, catalog map[int]bool) ([]*emit.Sealed, int) {
+	before := len(sealed)
+	sealed = build.CreatedSealed(sealed, ids, func(code string) bool {
+		_, found := sets[code]
+		return found
+	}, strings.ToLower, build.ItemIDs(cards), catalog)
+	return sealed, len(sealed) - before
 }
 
 type counts struct {
@@ -1675,6 +1689,7 @@ func readDocument(data []byte, wantFinishes map[int][]string) (validate.Document
 			ExternalLinks struct {
 				TcgPlayerID int `json:"tcgPlayerId"`
 			} `json:"externalLinks"`
+			Identifiers map[string]string `json:"identifiers"`
 		} `json:"sealed"`
 	}
 	if err := json.Unmarshal(data, &doc); err != nil {
@@ -1757,6 +1772,7 @@ func readDocument(data []byte, wantFinishes map[int][]string) (validate.Document
 	for _, product := range doc.Sealed {
 		out.Sealed = append(out.Sealed, validate.Sealed{
 			ID: product.ID, Name: product.Name, SetCode: product.SetCode, TcgPlayerID: product.ExternalLinks.TcgPlayerID,
+			Identifiers: product.Identifiers,
 		})
 	}
 	counted.sets = len(doc.Sets)

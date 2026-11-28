@@ -16,7 +16,7 @@
                 {"cardImage":{"url":"https://tcgplayer-cdn.tcgplayer.com/product/684211_400w.jpg"},"domain":{"label":"Domain","values":[{"id":"chaos","label":"Chaos"}]},"externalLinks":{"tcgPlayerId":684211},"id":"unl-684211","image":"https://tcgplayer-cdn.tcgplayer.com/product/684211_400w.jpg","name":"Baron Nashor","number":"147a","orientation":"portrait","printings":[{"finish":"Foil","id":"unl-684211_foil"}],"promoTypes":["alternateart"],"publicCode":"UNL-147a/219","rarity":{"value":{"id":"showcase"}},"set":{"value":{"id":"UNL","label":"Unleashed"}},"setCode":"UNL","variant":"Alternate Art"}
               ]
             },
-            "sealed":{"items":[{"id":"unl-678149","name":"Unleashed - Booster Pack","setCode":"UNL","releaseDate":"2026-05-08","image":"https://tcgplayer-cdn.tcgplayer.com/product/678149_400w.jpg","externalLinks":{"tcgPlayerId":678149}}]},
+            "sealed":{"items":[{"id":"unl-678149","name":"Unleashed - Booster Pack","setCode":"UNL","releaseDate":"2026-05-08","image":"https://tcgplayer-cdn.tcgplayer.com/product/678149_400w.jpg","externalLinks":{"tcgPlayerId":678149},"identifiers":{"csiId":"421200","mcmId":"842300","tcgplayerProductId":"678149"}},{"id":"unl-unleashed-booster-box-chinese","name":"Unleashed - Booster Box (Chinese)","setCode":"UNL","releaseDate":"","image":"","externalLinks":{},"identifiers":{"csiId":"421234","mcmId":"842345"}}]},
             "sets":{"items":[{"baseSetSize":219,"collectorNumberMax":219,"id":"UNL","name":"Unleashed","releaseDate":"2026-05-08"},{"id":"G24797","name":"Secret Garden","releaseDate":"2025-07-30"},{"id":"PR","name":"Riftbound Promotional Cards","releaseDate":"2025-10-31","type":"promo"}]},
             "type":"riftboundCardGallery"
           }

@@ -2215,7 +2215,7 @@ func main() {
 		log.Printf("cardmarket: product rows that do nothing (%d): %s", len(reports), strings.Join(reports, "; "))
 	}
 
-	sealed := build.SealedEntries(split.Sealed, build.GroupShelf(groupByID, codes), strings.ToLower)
+	sealed := build.SealedEntries(split.Sealed, build.GroupShelf(groupByID, codes), strings.ToLower, b.SealedIDs())
 	log.Printf("emitting %d sets, %d card entries over %d products (%d not in English), %d sealed",
 		len(sets), len(cards), len(singles), nonEnglish, len(sealed))
 	build.LogCoverage(len(singles), catalogFinishes)
@@ -2244,8 +2244,9 @@ func main() {
 	doc.Lists()
 	doc.DropRepeatedFinishes()
 	doc.DropEmptySets()
+	created := build.AddCreated(doc, b.SealedIDs(), strings.ToLower, build.ProductIDs(catalog.Products))
 	b.Publish(doc, build.Contract{
-		Finishes: catalogFinishes, Split: split, Carried: len(singles),
+		Finishes: catalogFinishes, Split: split, Carried: len(singles), Created: created,
 	})
 }
 

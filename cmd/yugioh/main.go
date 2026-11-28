@@ -1427,7 +1427,7 @@ func main() {
 
 	sealed := build.SealedEntries(split.Sealed, func(product tcgplayer.Product) (string, string) {
 		return setCodes[product.GroupID], releaseDates[product.GroupID]
-	}, strings.ToLower)
+	}, strings.ToLower, b.SealedIDs())
 	if len(contradicted) > 0 {
 		lines := make([]string, 0, len(contradicted))
 		for line := range contradicted {
@@ -1469,8 +1469,9 @@ func main() {
 		doc.Cards = kept
 	}
 	doc.DropEmptySets()
+	created := build.AddCreated(doc, b.SealedIDs(), strings.ToLower, build.ProductIDs(catalog.Products))
 	b.Publish(doc, build.Contract{
-		Finishes: catalogFinishes, Split: split, Carried: len(singles),
+		Finishes: catalogFinishes, Split: split, Carried: len(singles), Created: created,
 	})
 }
 
