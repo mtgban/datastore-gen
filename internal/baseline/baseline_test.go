@@ -2,8 +2,10 @@ package baseline
 
 import (
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -188,5 +190,36 @@ func TestCountLeavesOutWhatOnlyTheSealedIDsList(t *testing.T) {
 	}
 	if got.Sealed != 2 {
 		t.Errorf("Count sealed = %d, want 2", got.Sealed)
+	}
+}
+
+// TestCountReadsEveryShape pins that a file published with links only,
+// with both and with identifiers only counts the same.
+func TestCountReadsEveryShape(t *testing.T) {
+	doc := func(card, sealed string) string {
+		return `{"cards":[{"id":"a","setCode":"A","finish":"Normal"` + card + `},{"id":"b","setCode":"A","finish":"Foil"}],"sealed":[` +
+			sealed + `,{"identifiers":{"mcmId":"2"}},{}]}`
+	}
+	shapes := map[string]string{
+		"links only": doc(`,"externalLinks":{"tcgPlayerId":9}`, `{"externalLinks":{"tcgPlayerId":5}}`),
+		"both": doc(`,"externalLinks":{"tcgPlayerId":9},"identifiers":{"tcgplayerProductId":"9"}`,
+			`{"externalLinks":{"tcgPlayerId":5},"identifiers":{"tcgplayerProductId":"5"}}`),
+		"identifiers only": doc(`,"identifiers":{"tcgplayerProductId":"9"}`, `{"identifiers":{"tcgplayerProductId":"5"}}`),
+	}
+	var first Counts
+	var firstName string
+	for _, name := range slices.Sorted(maps.Keys(shapes)) {
+		got, err := Count(envelope(shapes[name]))
+		if err != nil {
+			t.Fatal(name, err)
+		}
+		if got.Cards != 2 || got.Sealed != 2 || got.Where["tcg:9:Normal"] != "A" || got.Where["id:b"] != "A" {
+			t.Errorf("%s: %+v", name, got)
+		}
+		if firstName == "" {
+			first, firstName = got, name
+		} else if got.Cards != first.Cards || got.Sealed != first.Sealed || !maps.Equal(got.Where, first.Where) || !maps.Equal(got.BySet, first.BySet) {
+			t.Errorf("%s counts %+v, %s counts %+v", name, got, firstName, first)
+		}
 	}
 }
