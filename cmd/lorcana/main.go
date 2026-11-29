@@ -1504,6 +1504,9 @@ func main() {
 	}
 	log.Printf("sets: %d cards filed under the group TCGplayer sells them in rather than upstream's set", refiled)
 
+	if crowded := identify(items); len(crowded) > 0 {
+		log.Printf("identifiers: %d cards list more than one id, the first is published: %s", len(crowded), build.Capped(crowded))
+	}
 	doc["cards"] = items
 
 	// Sealed products: everything the catalog files outside the singles
@@ -1659,6 +1662,30 @@ func createdSealed(sealed []*emit.Sealed, ids *sealedids.IDs, sets map[string]an
 	return sealed, len(sealed) - before
 }
 
+// identify sets each card's identifiers from the links it ends with, and
+// drops any upstream sent. It returns the ids of the cards listing more
+// than one id of a kind.
+func identify(items []any) []string {
+	var crowded []string
+	for _, raw := range items {
+		item, ok := raw.(map[string]any)
+		if !ok {
+			continue
+		}
+		links, _ := item["externalLinks"].(map[string]any)
+		ids, many := emit.IdentifiersOf(links)
+		delete(item, "identifiers")
+		if len(ids) > 0 {
+			item["identifiers"] = ids
+		}
+		if many {
+			id, _ := cardID(item["id"])
+			crowded = append(crowded, strconv.Itoa(id))
+		}
+	}
+	return crowded
+}
+
 type counts struct {
 	sets, cards, sealed, identified, carried int
 }
@@ -1718,6 +1745,9 @@ func readDocument(data []byte, wantFinishes map[int][]string) (validate.Document
 			return out, counted, fmt.Errorf("duplicate card id %d", id)
 		}
 		cardIDs[id] = true
+		if err := validate.CardIdentifiers(entry); err != nil {
+			return out, counted, err
+		}
 		links, _ := entry["externalLinks"].(map[string]any)
 		products := []int{intOf(links["tcgPlayerId"])}
 		extras, _ := links["tcgPlayerExtraIds"].([]any)

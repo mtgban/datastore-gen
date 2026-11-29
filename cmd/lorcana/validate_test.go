@@ -12,9 +12,9 @@ import (
 // file that otherwise passes.
 func TestSharedChecksReadLorcana(t *testing.T) {
 	const (
-		ariel = `{"id":1,"fullName":"Ariel - On Human Legs","setCode":"1","number":"1","image":"https://example.test/1.png","externalLinks":{"tcgPlayerId":100},` +
+		ariel = `{"id":1,"fullName":"Ariel - On Human Legs","setCode":"1","number":"1","image":"https://example.test/1.png","externalLinks":{"tcgPlayerId":100},"identifiers":{"tcgplayerProductId":"100"},` +
 			`"printings":[{"finish":"Normal","id":"1"},{"finish":"Cold Foil","id":"1_coldfoil"}]}`
-		panorama = `{"id":2,"fullName":"Dopey - Drawn to Music","setCode":"1","number":"2","image":"https://example.test/2.png","externalLinks":{"tcgPlayerId":200,"tcgPlayerExtraIds":[201]},` +
+		panorama = `{"id":2,"fullName":"Dopey - Drawn to Music","setCode":"1","number":"2","image":"https://example.test/2.png","externalLinks":{"tcgPlayerId":200,"tcgPlayerExtraIds":[201]},"identifiers":{"tcgplayerProductId":"200","tcgplayerAlternativeProductId":"201"},` +
 			`"printings":[{"finish":"Normal","id":"2"},{"finish":"Cold Foil","id":"2_coldfoil"}]}`
 		box = `{"id":"tfc-box","name":"Booster Box","setCode":"1","externalLinks":{"tcgPlayerId":900}}`
 	)
@@ -53,7 +53,7 @@ func TestSharedChecksReadLorcana(t *testing.T) {
 // build: the dump can lag a day behind upstream.
 func TestReadDocumentSaysAForeignClaimOutLoud(t *testing.T) {
 	data := []byte(`{"meta":{"date":"2026-10-01","version":"1"},"data":{"sets":{"1":{"name":"The First Chapter"}},"cards":[` +
-		`{"id":1,"fullName":"Ariel - On Human Legs","setCode":"1","number":"1","externalLinks":{"tcgPlayerId":555},"printings":[{"finish":"Normal","id":"1"}]}` +
+		`{"id":1,"fullName":"Ariel - On Human Legs","setCode":"1","number":"1","externalLinks":{"tcgPlayerId":555},"identifiers":{"tcgplayerProductId":"555"},"printings":[{"finish":"Normal","id":"1"}]}` +
 		`],"sealed":[]}}`)
 	want := map[int][]string{}
 	document, counted, err := readDocument(data, want)
