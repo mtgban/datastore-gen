@@ -236,38 +236,6 @@ func CardIdentifiers(entry map[string]any) error {
 	return nil
 }
 
-// LinkedCardIdentifiers refuses an entry whose identifiers are not exactly
-// the ids its externalLinks hold, for the games still publishing both.
-func LinkedCardIdentifiers(entry map[string]any) error {
-	links, _ := entry["externalLinks"].(map[string]any)
-	want, _ := emit.IdentifiersOf(links)
-	got := map[string]string{}
-	if raw, found := entry["identifiers"]; found {
-		held, isObject := raw.(map[string]any)
-		if !isObject || len(held) == 0 {
-			return fmt.Errorf("card %s: identifiers must be a non-empty object", say(entry["id"]))
-		}
-		for name, value := range held {
-			text, isString := value.(string)
-			if !isString {
-				return fmt.Errorf("card %s: identifier %s is not a string", say(entry["id"]), name)
-			}
-			got[name] = text
-		}
-	}
-	for _, name := range slices.Sorted(maps.Keys(want)) {
-		if got[name] != want[name] {
-			return fmt.Errorf("card %s: identifier %s is %q, its links say %q", say(entry["id"]), name, got[name], want[name])
-		}
-	}
-	for _, name := range slices.Sorted(maps.Keys(got)) {
-		if _, found := want[name]; !found {
-			return fmt.Errorf("card %s: identifier %s is %q, its links say %q", say(entry["id"]), name, got[name], "")
-		}
-	}
-	return nil
-}
-
 // Check checks a document against the shared rules and the game's, and
 // against the finishes each catalog card product sells.
 func Check(doc Document, wantFinishes map[int][]string, rules Rules) (Counts, error) {

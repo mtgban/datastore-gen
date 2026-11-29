@@ -83,27 +83,6 @@ type Sealed struct {
 	Identifiers map[string]string `json:"identifiers,omitempty"`
 }
 
-// LinkedSealed is a sealed entry published with its externalLinks, which
-// Sealed no longer is.
-type LinkedSealed struct {
-	ID            string            `json:"id"`
-	Name          string            `json:"name"`
-	SetCode       string            `json:"setCode"`
-	ReleaseDate   string            `json:"releaseDate"`
-	Image         string            `json:"image"`
-	ExternalLinks Links             `json:"externalLinks"`
-	Identifiers   map[string]string `json:"identifiers,omitempty"`
-}
-
-// WithLinks gives the entries as LinkedSealed, in order.
-func WithLinks(items []*Sealed) []LinkedSealed {
-	out := make([]LinkedSealed, len(items))
-	for i, s := range items {
-		out[i] = LinkedSealed{s.ID, s.Name, s.SetCode, s.ReleaseDate, s.Image, s.ExternalLinks, s.Identifiers}
-	}
-	return out
-}
-
 // Printing is one finish of a card in the two games that publish their
 // upstream's cards whole, Lorcana and Riftbound (SPECIFICATIONS §2.5): the
 // finish TCGplayer prices it under, the uuid it is quoted by, and the
@@ -119,17 +98,17 @@ type Printing struct {
 // place. A minted entry links nothing, unless it names the product
 // TCGplayer sold it as before deleting it.
 type Links struct {
-	TCGPlayerID int `json:"tcgPlayerId,omitempty"`
+	TCGPlayerID int
 	// FormerTCGPlayerIDs are products TCGplayer deleted that sold this card,
 	// which other sources still file it under.
-	FormerTCGPlayerIDs []int `json:"formerTcgPlayerIds,omitempty"`
+	FormerTCGPlayerIDs []int
 
-	FabID        string `json:"fabId,omitempty"`
-	TcgdexID     string `json:"tcgdexId,omitempty"`
-	CardmarketID int    `json:"cardmarketId,omitempty"`
-	BandaiID     string `json:"bandaiId,omitempty"`
-	KonamiID     int    `json:"konamiId,omitempty"`
-	CardTraderID int    `json:"cardTraderId,omitempty"`
+	FabID        string
+	TcgdexID     string
+	CardmarketID int
+	BandaiID     string
+	KonamiID     int
+	CardTraderID int
 }
 
 // idNames maps each link key to its identifiers name. A list key
