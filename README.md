@@ -97,12 +97,12 @@ and the cards the catalog has no product for, which are minted from it.
 A minted entry names no TCGplayer product, because none exists; nothing
 prices it, and the loaders group its printings by the upstream id it was
 minted from - `tcgdexId` for pokemon, `fabId` for fleshandblood - which is
-published under `externalLinks`, and under `identifiers`, like any other
-id. Ids are opaque: a consumer reads the fields, never the shape of an id,
-and the builders are free to respell one. Where the upstream set has no catalog
-group at all, the set is minted too, from upstream's own code, name and
-release date, deduplicated against the codes the catalog groups already
-hold. Counts on the 2026-10-21 catalog (each build logs its own):
+published under `identifiers`, like any other id. Ids are opaque: a consumer
+reads the fields, never the shape of an id, and the builders are free to
+respell one. Where the upstream set has no catalog group at all, the set is
+minted too, from upstream's own code, name and release date, deduplicated
+against the codes the catalog groups already hold. Counts on the 2026-10-21
+catalog (each build logs its own):
 
 | builder | upstream cards minted | sets minted |
 |---|---|---|

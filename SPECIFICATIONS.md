@@ -41,7 +41,7 @@ that a plain listing still lands on the North American card.
 
 A **minted** entry names no TCGplayer product, because none exists; nothing
 prices it, and the loader groups its printings by the upstream id it was
-minted from (`fabId`, `tcgdexId`, `cardmarketId`, the gallery id), and
+minted from (`fabId`, `tcgdexId`, `mcmId`, the gallery id), and
 Yu-Gi-Oh's by its collector number, one entry per run of a European first
 print; Konami's passcode travels in `Identifiers` for the matcher's own
 use, never as a join key. What is minted: lorcana the catalog products
@@ -186,59 +186,60 @@ Common to every game:
 | `language` | the printing's language where it is not the game's default (`"Japanese"`, `"German"`) |
 | `originalReleaseDate` | a date a label stated that the set's date does not cover (§3.3) |
 | `image` | the catalog image at the 400-wide rendition; Pokemon and Lorcana also carry `images.{full,thumbnail}` |
-| `externalLinks` | `tcgPlayerId` on every priced entry; the upstream id beside it or instead of it: `fabId`, `tcgdexId`, `cardmarketId`, `bandaiId`, `konamiId`, `cardTraderId`; `formerTcgPlayerIds`, the products TCGplayer deleted that sold the card |
-| `identifiers` | the ids `externalLinks` holds, the first of each list, as strings under go-mtgban's names (below) |
+| `identifiers` | the card's ids as strings under go-mtgban's names (below): `tcgplayerProductId` on every priced entry; the upstream id beside it or instead of it |
 | `color`, `pitch`, `type`, `attribute`, `artist` | game facts where the source carries them: Flesh and Blood `pitch` ("Red", "Yellow" or "Blue") in place of a colour, Gundam and Palworld colour and card type, Yu-Gi-Oh attribute, One Piece colour and type |
 | `colors`, `pitches`, `attributes`, `types` | the same facts as lists, each under the game's own name, which is what a reader takes: One Piece's, Lorcana's, Gundam's and Palworld's `colors`, Flesh and Blood's `pitches`, Yu-Gi-Oh's `attributes`, and the `types` a Pokemon prints (tcgdex's, else the catalog's Card Type; none on a Trainer or Energy). Riftbound's `domain.values` is a list already |
 
-Per game, on top of the common keys: under `externalLinks`, `fabId`
+Per game, on top of the common keys: under `identifiers`, `fabId`
 (fleshandblood), `tcgdexId` (pokemon), `bandaiId` (onepiece), `konamiId`
 (yugioh, only where the passcode join is unambiguous and not contradicted
-by the name), `cardmarketId` (lorcana, onepiece, pokemon),
-`cardTraderId` (lorcana, onepiece) and `formerTcgPlayerIds` (pokemon);
-`printings[]` (lorcana, §2.5).
+by the name), `mcmId` (lorcana, onepiece, pokemon), `cardtraderId`
+(lorcana, onepiece) and `formerTcgPlayerId` (pokemon, the product TCGplayer
+deleted that sold the card); `printings[]` (lorcana, §2.5).
 
-A card's `identifiers` sits beside its `externalLinks` and holds the same
-ids under go-mtgban's names:
+A card's `identifiers` is where its ids are published; there is no
+`externalLinks` key on a card or a sealed entry. The names:
 
-| `externalLinks` | `identifiers` |
+| id | `identifiers` |
 |---|---|
-| `tcgPlayerId` | `tcgplayerProductId` |
-| `cardmarketId` | `mcmId` |
-| `cardTraderId` | `cardtraderId` |
-| `fabId`, `bandaiId`, `konamiId`, `tcgdexId` | the same name |
-| `formerTcgPlayerIds` | `formerTcgPlayerId`, the first of the list |
-| `tcgPlayerExtraIds` | `tcgplayerAlternativeProductId`, the first of the list |
-| `cardmarketExtraIds` | `mcmAlternativeId`, the first of the list |
+| the TCGplayer product | `tcgplayerProductId` |
+| the Cardmarket product | `mcmId` |
+| the CardTrader blueprint | `cardtraderId` |
+| the upstream's own | `fabId`, `bandaiId`, `konamiId`, `tcgdexId` |
+| the products TCGplayer deleted | `formerTcgPlayerId`, the first of the list |
+| a foil TCGplayer sells as a product of its own | `tcgplayerAlternativeProductId`, the first of the list |
+| the Cardmarket product of that foil | `mcmAlternativeId`, the first of the list |
 
-Every value is a string, a number spelled as a decimal. A zero or empty id
-is left out, and a card with no id has no `identifiers` key. When the key
-is present its object is non-empty and every value a string. A card whose
-list holds more than one id is named in one log line of the build.
-Lorcana's `tcgPlayerUrl`, `cardmarketUrl` and `cardTraderUrl` have no
-identifier. The vocabulary check sets `identifiers` aside, as it does
-`externalLinks`. A sealed entry's `identifiers` are §2.3's.
+Every value is a string, a number spelled as a decimal. A zero or empty id is
+left out, and a card with no id has no `identifiers` key. When the key is
+present its object is non-empty and every value a string. A build with a card
+whose list holds more than one id is refused, naming the card, since only the
+first would be published. The builders hold a card's ids as a typed
+`emit.Links` and spell `identifiers` from it at publish; `Links` itself is not
+published. Lorcana's `tcgPlayerUrl`, `cardmarketUrl` and `cardTraderUrl` are
+not published. The vocabulary check sets `identifiers` aside. A sealed entry's
+`identifiers` are §2.3's.
 
 ### 2.3 Sealed
 
-`id`, `name`, `setCode`, `releaseDate`, `image`, `externalLinks.tcgPlayerId`.
+`id`, `name`, `setCode`, `releaseDate`, `image`, `identifiers.tcgplayerProductId`.
 The sealed side is every catalog product the game's category does not type
 as a card: boosters, decks, bundles, tins that hold cards. No accessories
 reach a builder, structurally, because TCGplayer files supplies under a
 category of their own. Do not add a name filter for accessories; a check
 in 2026-09 found 128 of 130 names such a filter flags are real product.
 
-Given `-sealed-ids` (§5), every sealed entry also carries `identifiers`,
-an object of strings under go-mtgban's identifier names: a TCGplayer
-product's entry holds its `tcgplayerProductId` (always, the product id as
-a decimal string) and whichever of `mcmId`, `cardtraderId`, `csiId`,
-`scgId` and `miniaturemarketId` the file lists for it. Without the flag,
-or with a file the build cannot read, no entry carries the key.
+A sealed entry's `identifiers` is an object of strings under go-mtgban's
+identifier names: a TCGplayer product's entry always holds its
+`tcgplayerProductId` (the product id as a decimal string), with or without
+`-sealed-ids` (§5), and given the file whichever of `mcmId`, `cardtraderId`,
+`csiId`, `scgId` and `miniaturemarketId` it lists for it. Without the flag,
+or with a file the build cannot read, an entry holds its product id alone.
 
 The file also lists products TCGplayer does not sell, with no
 `tcgplayerProductId`. Each becomes a sealed entry of its own, after the
 catalog's, in set code then name order: `name` and `setCode` are the
-file's, `releaseDate` and `image` are empty, `externalLinks` is `{}` and
+file's, `releaseDate` and `image` are empty and
 `identifiers` holds the store ids alone. Its `id` is minted from set and
 name: the set code as the game stems it (`emit.IDStem` in Pokemon, lower
 case elsewhere), a dash, and the name lowered with every run of anything
@@ -286,38 +287,39 @@ merged in, under `data`. The cards are at
 `data.pageProps.page.blades[].cards.items[]`; each item keeps the gallery's
 own fields (`id`, `name`, `publicCode`, `set.value.{id,label}`,
 `rarity.value.id`, `cardImage.url`) and gains `setCode`, `number`, `image`,
-`externalLinks.tcgPlayerId` and `printings` (`{finish, id}`, one per
+`identifiers.tcgplayerProductId` and `printings` (`{finish, id}`, one per
 finish the catalog prices), the names every game shares and the ones
 `mtgmatcher/riftbound` reads. A gallery card naming no product, because
 the catalog sells none or prices the one it has in nothing yet, carries no
-`tcgPlayerId` and one printing per finish the catalog knows. A catalog product the
-gallery has no row for is adopted as a printing with the same shape, named
-as the gallery names its card where the gallery carries another printing of
-it, its `domain` taken from a gallery printing of the same name or else from
-the catalog's `Domain`. One the catalog files with no number carries
-neither `publicCode` nor `number`. The
-sealed products at `blades[].sealed.items[]` are ours alone and carry only
-the shared names: `id`, `name`, `setCode`, `releaseDate`, `image` and
-`externalLinks.tcgPlayerId`, and `identifiers` under `-sealed-ids`; the
-products only that file lists join them as §2.3 says, once the cards'
-ids and their printings' uuids are final. There is no `cards` key at any level;
+`tcgplayerProductId` and one printing per finish the catalog knows. A catalog
+product the gallery has no row for is adopted as a printing with the same
+shape, named as the gallery names its card where the gallery carries another
+printing of it, its `domain` taken from a gallery printing of the same name or
+else from the catalog's `Domain`. One the catalog files with no number carries
+neither `publicCode` nor `number`. The sealed products at
+`blades[].sealed.items[]` are ours alone and carry only the shared names: `id`,
+`name`, `setCode`, `releaseDate`, `image` and `identifiers`, which holds
+`tcgplayerProductId` and, under `-sealed-ids`, the store ids; the products only
+that file lists join them as §2.3 says, once the cards' ids and their
+printings' uuids are final. There is no `cards` key at any level;
 `internal/vocabulary`, `internal/datastorediff` and `internal/baseline`
 (through a reader the builder supplies) walk the path.
 
 **Lorcana** publishes LorcanaJSON's card objects with the catalog merged in,
 likewise whole under `data` — upstream's own `metadata` key travels with
 them untouched, and is not the envelope's `meta`:
-`externalLinks.tcgPlayerId` and `tcgPlayerExtraIds` (a foil TCGplayer sells
-as a product of its own, the Panorama foils), `cardmarketExtraIds` (the
-Cardmarket product selling that same foil, the later version of the card's own
-`cardmarketId` at its number), and a `printings[]`
-array of `{finish, id, promoTypes}` with one uuid per finish the catalog sells;
+`identifiers.tcgplayerProductId` and `tcgplayerAlternativeProductId` (a foil
+TCGplayer sells as a product of its own, the Panorama foils; a card takes at
+most one, and a further candidate is minted as a card of its own),
+`mcmAlternativeId` (the Cardmarket product selling that same foil, the later
+version of the card's own `mcmId` at its number), and a `printings[]` array of
+`{finish, id, promoTypes}` with one uuid per finish the catalog sells;
 upstream's `foilTypes` is folded into it and removed, and is what names the
 finishes of a card the catalog sells none of. Upstream's card for a product
-priced in nothing yet is one of those: its `tcgPlayerId` and `tcgPlayerUrl`
-are dropped until the product is priced. The catalog decides
-which finishes exist (a card upstream calls foil-only still gets a nonfoil
-uuid when TCGplayer sells one); upstream still names the foil sub-type as a
+priced in nothing yet is one of those: its product id is dropped until the
+product is priced. The catalog decides which finishes exist (a card upstream
+calls foil-only still gets a nonfoil uuid when TCGplayer sells one); upstream
+still names the foil sub-type as a
 `promoTypes` label. A promo on a TCGplayer promo shelf also carries the label
 its product name qualifies it with ("(Puzzle Promo)", "(Store Championship
 Participant)"), as a minted card always has. `baseSetSize` comes from upstream's `cardCounts.base`.
@@ -427,34 +429,30 @@ and a check that decoded the top level would validate a shape nothing
 publishes. Lorcana and Riftbound, whose documents hold a card's printings
 inside it, read theirs one printing at a time into the same checks.
 Refused
-in every game: a card whose `identifiers` are not exactly the ids its
-`externalLinks` hold (`validate.CardIdentifiers`); a card missing its
-identity fields; an id outside the id
-shape; a number carrying whitespace; a duplicate id; more than
+in every game: a card or sealed entry carrying an `externalLinks` key; a
+card whose `identifiers` is not a non-empty object of strings
+(`validate.CardIdentifiers`); a card missing its identity fields; an id
+outside the id shape; a number carrying whitespace; a duplicate id; more than
 `emit.SharedIdentityLimit` (5) pairs of products wearing one identity
 (`name|number|setCode|variant|…`, the exact tuple per game) - fewer are a
 card TCGplayer listed twice, published and logged; a card in an unknown
 set; a product emitting a
 finish twice or emitting a set of finishes other than the catalog's skus
 for it (**coverage, the zero-skip invariant**); a sealed entry missing its
-identity or its set (its identity is the TCGplayer product it links or,
-with no `tcgPlayerId` and no `tcgplayerProductId`, a store id from
-`identifiers`); a sealed entry whose `identifiers` name a product other
-than the one it links; a set holding no card and no sealed product, which
-every builder drops and logs before encoding, so meeting one is a build's
-own bug; a build whose every priced printing has no image, which is a
-broken image link (one printing without is logged, not refused). Per game
-on top: a Yu-Gi-Oh card with no product id that is
-not a European first print (`konamiId` set, number shaped `<PREFIX>-E###`),
-a Flesh and Blood minted entry wearing a priced entry's
-`fabId` or its set, number and name (both builders drop and log such an
-entry before encoding, so the re-read refusing one is a backstop), a
-Riftbound gallery with no card
-blade or two sets under one id, a Riftbound sealed product wearing a
-printing's id. Logged in every game rather than refused: a value of a
-field `properties` orders that its list lacks, which publishes sorted
-last by name. Lorcana alone logs rather than refuses a product upstream
-links that the catalog types as no card, since the dump can lag a day
+identity or its set (its identity is its `tcgplayerProductId` or,
+with none, a store id from `identifiers`); a set holding no card and no sealed
+product, which every builder drops and logs before encoding, so meeting one is
+a build's own bug; a build whose every priced printing has no image, which is a
+broken image link (one printing without is logged, not refused). Per game on
+top: a Yu-Gi-Oh card with no product id that is not a European first print
+(`konamiId` set, number shaped `<PREFIX>-E###`), a Flesh and Blood minted entry
+wearing a priced entry's `fabId` or its set, number and name (both builders
+drop and log such an entry before encoding, so the re-read refusing one is a
+backstop), a Riftbound gallery with no card blade or two sets under one id, a
+Riftbound sealed product wearing a printing's id. Logged in every game rather
+than refused: a value of a field `properties` orders that its list lacks, which
+publishes sorted last by name. Lorcana alone logs rather than refuses a product
+upstream links that the catalog types as no card, since the dump can lag a day
 behind upstream.
 
 Then the **baseline guard** (`internal/baseline.Guard`): against the
@@ -464,13 +462,14 @@ holds no card any more, or a set that lost more than half, counting as held
 the cards a set had that the build still carries under another set (by
 `Identity`: product and finish, or the id where nothing sells it); log
 every other per-set drop and every move. The sealed total leaves out the
-entries only `-sealed-ids` lists (no `tcgPlayerId`, some `identifiers`):
+entries only `-sealed-ids` lists (no `tcgplayerProductId`, some store ids):
 that file is optional, and a night built without it has lost nothing the
-catalog sells. The sealed recount in the tail demands the catalog's sealed
-products plus exactly the entries the file added (`build.CheckSealed`).
-Write `-baseline-fit`
-only when the build holds at least as much as the baseline, so the baseline
-only ever moves forward.
+catalog sells. The guard reads a product from `identifiers.tcgplayerProductId`,
+and from `externalLinks.tcgPlayerId` on a baseline file that carries
+`externalLinks` and lacks it. The sealed recount in the tail demands the
+catalog's sealed products plus exactly the entries the file added
+(`build.CheckSealed`). Write `-baseline-fit` only when the build holds at least
+as much as the baseline, so the baseline only ever moves forward.
 
 And **determinism**: unchanged inputs produce byte-identical output. Every
 election, fold and tie-break sorts before it decides, and `OrderedFinishes`
@@ -601,15 +600,16 @@ struct encodes its fields in the order it declares them, which is the order
 map's sorted keys instead. `FinishSlug`, `FinishSuffix`, `PlainPrinting`,
 `OrderedFinishes`, `PromoSlug`, `PlainQuotes`, `ImageURL`, `Fetch`,
 `StringsOf`, `ReadCatalog`, `Coverage`. `Links.Identifiers`, `IdentifiersOf`
-and `Datastore.Identify` spell a card's `identifiers` from its links. The helpers every builder used to
-carry; one spelling each. `ReadCatalog` reads the tcgdumper dump and
-refuses another game's; `Coverage` is the zero-skip invariant. `PromoSlug`
-and `FinishSlug` are one function under two names.
+and `Datastore.Identify` spell a card's `identifiers` from its links, which
+are held typed and not published (the entry's field is tagged `-`). The helpers
+every builder used to carry; one spelling each. `ReadCatalog` reads the
+tcgdumper dump and refuses another game's; `Coverage` is the zero-skip
+invariant. `PromoSlug` and `FinishSlug` are one function under two names.
 `Envelope`, `Today` and the `SchemaVersion` constant spell §2's wrapper;
-`Unwrap`, `UnwrapDocument` and `ErrUnknownSchema` read it back. One
-spelling each, for all eight builders and for every reader of a built
-file — the peel was eleven copies of a `json.RawMessage` peek before, and
-a discriminator that has to be fixed in eleven places is fixed in none.
+`Unwrap`, `UnwrapDocument` and `ErrUnknownSchema` read it back. One spelling
+each, for all eight builders and for every reader of a built file — the peel
+was eleven copies of a `json.RawMessage` peek before, and a discriminator that
+has to be fixed in eleven places is fixed in none.
 
 **`internal/build`** — `Game`, `Build`, `Start`, `ReadCatalog`,
 `LogCatalogf`, `GroupsByID`, `SplitProducts`, `Split`, `Coverage`,
@@ -632,11 +632,12 @@ read, `SealedIDs`, `CreatedSealed`, `ItemIDs`, `CheckSealed`, `Encode` and
 `Write`, and read their own shapes back.
 
 **`internal/validate`** — `Rules`, `Card`, `Sealed`, `Counts`, `Datastore`,
-`SetCode`, `CardIdentifiers`. The re-read of a built file six builders share (lorcana and
-riftbound read their own shapes): the shared checks once, and each game's
-identity fields, minted key and own checks as its `Rules`. A `Sealed`
-carries its `Identifiers`, which is what lets a product only the sealed
-ids list pass as identified.
+`SetCode`, `CardIdentifiers`, which refuses a card carrying `externalLinks`
+or an `identifiers` that is not a non-empty object of strings. The re-read of a
+built file six builders share (lorcana and riftbound read their own shapes):
+the shared checks once, and each game's identity fields, minted key and own
+checks as its `Rules`. A `Sealed` carries its `Identifiers`, which is what lets
+a product only the sealed ids list pass as identified.
 
 **`internal/sealedids`**, with `Read`, `IDs`, `Created`, `TCGplayer` and
 `IsStore`, reads the `-sealed-ids` file (§5) and refuses a malformed one
@@ -651,10 +652,11 @@ the file holds, answers nothing.
 **`internal/baseline`** — `Counts`, `Count`, `Identity`, `MinLoss`, `Reader`, `Regression`,
 `Options{Against, Tolerance, FitPath, Unit}`, `Guard`, and `CountSealed` over
 `SealedEntry`, which leaves out the sealed entries only the sealed ids list
-(§4). Riftbound hands
-`Guard` a reader of its own for its shape. `Count` peels through
-`emit.Unwrap`, so a baseline that is not an envelope stops the build at
-`-against`: "not a datastore envelope".
+(§4), and `TCGplayerID`, which reads `identifiers.tcgplayerProductId` and
+falls back to `externalLinks.tcgPlayerId` on an older file. Riftbound hands
+`Guard` a reader of its own for its shape, which reads the same way. `Count`
+peels through `emit.Unwrap`, so a baseline that is not an envelope stops the
+build at `-against`: "not a datastore envelope".
 
 **`internal/vocabulary`** — `TokenLimit`, `Slug`, `Printing`, `Problems`,
 `Check`, `Fit`, `FitInto`, `SetNames`, `ReadDatastore`, `ErrNotDatastore`.
