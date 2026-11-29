@@ -955,6 +955,18 @@ func foilCardmarketIDs(catalog *cardmarket.Catalog, cards []card) (map[int]int, 
 	return found, reports
 }
 
+// claimExtra gives c the first of ids as its one extra TCGplayer product and
+// marks it matched. A further candidate stays unmatched, so it is minted as a
+// card of its own. It returns how many were recorded.
+func claimExtra(c *card, ids []int, matched map[int]bool) int {
+	if len(ids) == 0 {
+		return 0
+	}
+	c.links["tcgPlayerExtraIds"] = ids[:1]
+	matched[ids[0]] = true
+	return 1
+}
+
 // lorcanaDocument is the slice of LorcanaJSON's allCards the fetch check
 // reads: whether it lists a card at all.
 type lorcanaDocument struct {
@@ -1168,17 +1180,16 @@ func main() {
 				continue
 			}
 			ids = append(ids, id)
-			matched[id] = true
 		}
 		switch {
 		case len(ids) == 0:
 		case c.tcgID == 0:
 			c.tcgID = ids[0]
 			c.links["tcgPlayerId"] = c.tcgID
+			matched[c.tcgID] = true
 			filled++
 		default:
-			c.links["tcgPlayerExtraIds"] = ids
-			extras += len(ids)
+			extras += claimExtra(c, ids, matched)
 		}
 	}
 	if len(shared) > 0 {
@@ -1504,9 +1515,7 @@ func main() {
 	}
 	log.Printf("sets: %d cards filed under the group TCGplayer sells them in rather than upstream's set", refiled)
 
-	if crowded := identify(items); len(crowded) > 0 {
-		log.Printf("identifiers: %d cards list more than one id, the first is published: %s", len(crowded), build.Capped(crowded))
-	}
+	identify(items)
 	doc["cards"] = items
 
 	// Sealed products: everything the catalog files outside the singles
@@ -1563,7 +1572,7 @@ func main() {
 			if slices.Contains(tcgSingles, product.ProductType) {
 				continue
 			}
-			sealedItems = append(sealedItems, &emit.Sealed{
+			entry := &emit.Sealed{
 				ID:            fmt.Sprintf("%s-%d", strings.ToLower(codes[group.GroupID]), product.ProductID),
 				Name:          product.Name,
 				SetCode:       codes[group.GroupID],
@@ -1571,7 +1580,9 @@ func main() {
 				Image:         emit.ImageURL(product.ImageURL),
 				ExternalLinks: emit.Links{TCGPlayerID: product.ProductID},
 				Identifiers:   sealedIDs.Identifiers(product.ProductID),
-			})
+			}
+			emit.SealedIdentifiers(entry)
+			sealedItems = append(sealedItems, entry)
 			count++
 		}
 		code := codes[group.GroupID]
@@ -1604,7 +1615,7 @@ func main() {
 	emit.DropEmptySets(sets, emit.SetsInUse(published, sealedItems))
 	sealedItems, created := createdSealed(sealedItems, sealedIDs, sets, published, build.ProductIDs(catalog.Products))
 	if len(sealedItems) > 0 {
-		doc["sealed"] = emit.WithLinks(sealedItems)
+		doc["sealed"] = sealedItems
 	}
 	doc["properties"] = properties
 	buf := b.Encode(doc)
@@ -1662,28 +1673,22 @@ func createdSealed(sealed []*emit.Sealed, ids *sealedids.IDs, sets map[string]an
 	return sealed, len(sealed) - before
 }
 
-// identify sets each card's identifiers from the links it ends with, and
-// drops any upstream sent. It returns the ids of the cards listing more
-// than one id of a kind.
-func identify(items []any) []string {
-	var crowded []string
+// identify sets each card's identifiers from the links it ends with, drops
+// any upstream sent, and drops the links, which are not published.
+func identify(items []any) {
 	for _, raw := range items {
 		item, ok := raw.(map[string]any)
 		if !ok {
 			continue
 		}
 		links, _ := item["externalLinks"].(map[string]any)
-		ids, many := emit.IdentifiersOf(links)
+		ids, _ := emit.IdentifiersOf(links)
 		delete(item, "identifiers")
 		if len(ids) > 0 {
 			item["identifiers"] = ids
 		}
-		if many {
-			id, _ := cardID(item["id"])
-			crowded = append(crowded, strconv.Itoa(id))
-		}
+		delete(item, "externalLinks")
 	}
-	return crowded
 }
 
 type counts struct {
@@ -1710,12 +1715,10 @@ func readDocument(data []byte, wantFinishes map[int][]string) (validate.Document
 		} `json:"sets"`
 		Cards  []map[string]any `json:"cards"`
 		Sealed []struct {
-			ID            string `json:"id"`
-			Name          string `json:"name"`
-			SetCode       string `json:"setCode"`
-			ExternalLinks struct {
-				TcgPlayerID int `json:"tcgPlayerId"`
-			} `json:"externalLinks"`
+			ID          string            `json:"id"`
+			Name        string            `json:"name"`
+			SetCode     string            `json:"setCode"`
+			Links       json.RawMessage   `json:"externalLinks"`
 			Identifiers map[string]string `json:"identifiers"`
 		} `json:"sealed"`
 	}
@@ -1745,14 +1748,13 @@ func readDocument(data []byte, wantFinishes map[int][]string) (validate.Document
 			return out, counted, fmt.Errorf("duplicate card id %d", id)
 		}
 		cardIDs[id] = true
-		if err := validate.LinkedCardIdentifiers(entry); err != nil {
+		if err := validate.CardIdentifiers(entry); err != nil {
 			return out, counted, err
 		}
-		links, _ := entry["externalLinks"].(map[string]any)
-		products := []int{intOf(links["tcgPlayerId"])}
-		extras, _ := links["tcgPlayerExtraIds"].([]any)
-		for _, extra := range extras {
-			products = append(products, intOf(extra))
+		held, _ := entry["identifiers"].(map[string]any)
+		products := []int{idOf(held["tcgplayerProductId"])}
+		if extra := idOf(held["tcgplayerAlternativeProductId"]); extra != 0 {
+			products = append(products, extra)
 		}
 		if products[0] != 0 {
 			counted.identified++
@@ -1800,8 +1802,12 @@ func readDocument(data []byte, wantFinishes map[int][]string) (validate.Document
 			len(foreign), foreign[0])
 	}
 	for _, product := range doc.Sealed {
+		if product.Links != nil {
+			return out, counted, fmt.Errorf("sealed %s: externalLinks is no longer published, its ids belong under identifiers", product.ID)
+		}
+		tcgID, _ := strconv.Atoi(product.Identifiers[sealedids.TCGplayer])
 		out.Sealed = append(out.Sealed, validate.Sealed{
-			ID: product.ID, Name: product.Name, SetCode: product.SetCode, TcgPlayerID: product.ExternalLinks.TcgPlayerID,
+			ID: product.ID, Name: product.Name, SetCode: product.SetCode, TcgPlayerID: tcgID,
 			Identifiers: product.Identifiers,
 		})
 	}
@@ -1812,9 +1818,10 @@ func readDocument(data []byte, wantFinishes map[int][]string) (validate.Document
 	return out, counted, nil
 }
 
-// intOf reads a JSON number as an int, 0 where it is none.
-func intOf(value any) int {
-	id, _ := cardID(value)
+// idOf reads an identifier, a decimal string, as an int, 0 where it is none.
+func idOf(value any) int {
+	text, _ := value.(string)
+	id, _ := strconv.Atoi(text)
 	return id
 }
 
