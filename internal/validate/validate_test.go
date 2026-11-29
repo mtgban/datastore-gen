@@ -1,6 +1,7 @@
 package validate
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 )
@@ -11,8 +12,8 @@ func envelope(payload string) []byte {
 
 const (
 	sets   = `"sets":{"AB":{"name":"Alpha"}}`
-	priced = `{"id":"ab1_100","name":"Ace","number":"1","setCode":"AB","rarity":"R","finish":"Normal","image":"https://tcgplayer-cdn.tcgplayer.com/product/100_400w.jpg","externalLinks":{"tcgPlayerId":100}}`
-	foil   = `{"id":"ab1_100_foil","name":"Ace","number":"1","setCode":"AB","rarity":"R","finish":"Foil","image":"https://tcgplayer-cdn.tcgplayer.com/product/100_400w.jpg","externalLinks":{"tcgPlayerId":100}}`
+	priced = `{"id":"ab1_100","name":"Ace","number":"1","setCode":"AB","rarity":"R","finish":"Normal","image":"https://tcgplayer-cdn.tcgplayer.com/product/100_400w.jpg","externalLinks":{"tcgPlayerId":100},"identifiers":{"tcgplayerProductId":"100"}}`
+	foil   = `{"id":"ab1_100_foil","name":"Ace","number":"1","setCode":"AB","rarity":"R","finish":"Foil","image":"https://tcgplayer-cdn.tcgplayer.com/product/100_400w.jpg","externalLinks":{"tcgPlayerId":100},"identifiers":{"tcgplayerProductId":"100"}}`
 	sealed = `"sealed":[{"id":"ab-900","name":"Box","setCode":"AB","externalLinks":{"tcgPlayerId":900}}]`
 )
 
@@ -149,5 +150,49 @@ func TestSealedLinkAgreesWithItsIdentifiers(t *testing.T) {
 	_, err := Datastore(doc(`{"tcgplayerProductId":"901","mcmId":"1"}`), want, rules)
 	if err == nil || !strings.Contains(err.Error(), "links product 900 but its identifiers name 901") {
 		t.Errorf("disagreeing: %v", err)
+	}
+}
+
+// TestCardIdentifiers pins that a card's identifiers hold what its links
+// hold, name for name and value for value.
+func TestCardIdentifiers(t *testing.T) {
+	for _, test := range []struct {
+		desc, entry, refused string
+	}{
+		{"agreeing", `{"id":"a","externalLinks":{"tcgPlayerId":100,"cardmarketId":7},"identifiers":{"tcgplayerProductId":"100","mcmId":"7"}}`, ""},
+		{"both absent", `{"id":"a"}`, ""},
+		{"a link no identifier names", `{"id":"a","externalLinks":{"tcgPlayerId":100,"cardmarketId":7},"identifiers":{"tcgplayerProductId":"100"}}`, "card a: identifier mcmId is"},
+		{"another value", `{"id":"a","externalLinks":{"tcgPlayerId":100},"identifiers":{"tcgplayerProductId":"101"}}`, `card a: identifier tcgplayerProductId is "101", its links say "100"`},
+		{"identifiers with no links", `{"id":"a","identifiers":{"mcmId":"7"}}`, "card a: identifier mcmId"},
+		{"links with no identifiers", `{"id":"a","externalLinks":{"tcgPlayerId":100}}`, "card a: identifier tcgplayerProductId"},
+		{"a number value", `{"id":"a","externalLinks":{"tcgPlayerId":100},"identifiers":{"tcgplayerProductId":100}}`, "card a: identifier tcgplayerProductId is not a string"},
+		{"a string, not an object", `{"id":"a","identifiers":"junk"}`, "card a: identifiers must be a non-empty object"},
+		{"an array, not an object", `{"id":"a","identifiers":[]}`, "card a: identifiers must be a non-empty object"},
+		{"an empty object", `{"id":"a","identifiers":{}}`, "card a: identifiers must be a non-empty object"},
+		{"an empty object beside url links", `{"id":"a","externalLinks":{"tcgPlayerUrl":"u"},"identifiers":{}}`, "card a: identifiers must be a non-empty object"},
+		{"url links only", `{"id":"a","externalLinks":{"tcgPlayerUrl":"u"}}`, ""},
+	} {
+		var entry map[string]any
+		if err := json.Unmarshal([]byte(test.entry), &entry); err != nil {
+			t.Fatal(err)
+		}
+		err := CardIdentifiers(entry)
+		switch {
+		case test.refused == "" && err != nil:
+			t.Errorf("%s: refused: %v", test.desc, err)
+		case test.refused != "" && (err == nil || !strings.Contains(err.Error(), test.refused)):
+			t.Errorf("%s: %v, want a refusal naming %q", test.desc, err, test.refused)
+		}
+	}
+}
+
+// TestDatastoreRefusesACardWhoseIdentifiersDisagree pins the check on the
+// whole document.
+func TestDatastoreRefusesACardWhoseIdentifiersDisagree(t *testing.T) {
+	want := map[int][]string{100: {"Normal", "Foil"}}
+	bad := strings.Replace(foil, `"tcgplayerProductId":"100"`, `"tcgplayerProductId":"999"`, 1)
+	data := envelope(`{"game":"test",` + sets + `,"cards":[` + priced + `,` + bad + `],` + sealed + `}`)
+	if _, err := Datastore(data, want, rules); err == nil || !strings.Contains(err.Error(), "card ab1_100_foil") {
+		t.Errorf("err = %v, want a refusal naming the card", err)
 	}
 }
