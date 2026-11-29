@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"flag"
+	"fmt"
 	"io"
 	"log"
 	"maps"
@@ -351,11 +352,11 @@ func TestCapped(t *testing.T) {
 	for i := range 12 {
 		items = append(items, strconv.Itoa(i))
 	}
-	if got, want := capped(items[:10]), "0, 1, 2, 3, 4, 5, 6, 7, 8, 9"; got != want {
-		t.Errorf("capped(10) = %q, want %q", got, want)
+	if got, want := Capped(items[:10]), "0, 1, 2, 3, 4, 5, 6, 7, 8, 9"; got != want {
+		t.Errorf("Capped(10) = %q, want %q", got, want)
 	}
-	if got, want := capped(items), "0, 1, 2, 3, 4, 5, 6, 7, 8, 9 and 2 more"; got != want {
-		t.Errorf("capped(12) = %q, want %q", got, want)
+	if got, want := Capped(items), "0, 1, 2, 3, 4, 5, 6, 7, 8, 9 and 2 more"; got != want {
+		t.Errorf("Capped(12) = %q, want %q", got, want)
 	}
 }
 
@@ -494,6 +495,34 @@ func TestPublish(t *testing.T) {
 		!maps.EqualFunc(doc.Properties, properties, slices.Equal) {
 		t.Errorf("wrote game %q, %d sets, %d cards, %d sealed, properties %v",
 			doc.Game, len(doc.Sets), len(doc.Cards), len(doc.Sealed), doc.Properties)
+	}
+
+	// Every card carries the ids its links hold, and a quiet build says nothing of them.
+	if strings.Contains(got, "identifiers:") {
+		t.Errorf("logged %q, want no identifiers line", got)
+	}
+	for _, card := range doc.Cards {
+		links, _ := card["externalLinks"].(map[string]any)
+		ids, _ := card["identifiers"].(map[string]any)
+		if want := fmt.Sprint(links["tcgPlayerId"]); ids["tcgplayerProductId"] != want || len(ids) != 1 {
+			t.Errorf("card %v identifiers %v, links %v", card["id"], ids, links)
+		}
+	}
+
+	// A card whose list holds two ids is named in one line, and publishes the first.
+	crowded := *cards[0]
+	crowded.ExternalLinks.FormerTCGPlayerIDs = []int{11, 12}
+	withCrowded := slices.Clone(cards)
+	withCrowded[0] = &crowded
+	got = logged(t, func() {
+		b.Publish(&emit.Datastore{Game: "test", Properties: properties, Sets: sets, Cards: withCrowded, Sealed: sealed},
+			Contract{Finishes: finishes, Split: split, Carried: len(split.Cards)})
+	})
+	if want := "identifiers: 1 cards list more than one id, the first is published: " + crowded.ID + "\n"; strings.Count(got, "identifiers:") != 1 || !strings.Contains(got, want) {
+		t.Errorf("logged %q, want one line %q", got, want)
+	}
+	if data, err = os.ReadFile(output); err != nil || !strings.Contains(string(data), `"formerTcgPlayerId":"11"`) {
+		t.Errorf("crowded card did not publish its first id: %v", err)
 	}
 
 	// One created product published is counted beside the catalog's sealed.

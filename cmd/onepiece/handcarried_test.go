@@ -50,6 +50,7 @@ func TestCarryHandPrintedWithoutItsSet(t *testing.T) {
 	}
 
 	doc := &emit.Datastore{Game: "onepiece", Sets: sets, Cards: cards}
+	doc.Identify()
 	data, err := json.Marshal(emit.Envelope(emit.Today(), doc))
 	if err != nil {
 		t.Fatal(err)
