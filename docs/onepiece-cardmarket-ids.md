@@ -4,7 +4,7 @@
 Cardmarket product it is sold as. The table is only for products nothing else
 links correctly, whether through CardTrader's blueprints or the product's
 wording. go-mtgban's Cardmarket resolver answers a product by the datastore's
-own `cardmarketId` before the CardTrader bridge or the wording.
+own `mcmId` before the CardTrader bridge or the wording.
 
 Measured on 2026-09-25 against the published `onepiece.json`, the published
 Cardmarket catalog, and CardTrader's One Piece blueprints (8,703). The walk

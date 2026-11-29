@@ -69,27 +69,26 @@ Every line naming products names the first ten and counts the rest
 
 ## What a build publishes
 
-A sealed entry for a TCGplayer product gains `identifiers`: its own
-`tcgplayerProductId`, always, as the decimal of the product it links, and
+A sealed entry for a TCGplayer product carries `identifiers`: its own
+`tcgplayerProductId`, always, as the decimal of the product it is, and
 the store ids the file lists under that product id. The set and name the
 file files it under are not read for these; the product id is the join.
-The entry is otherwise what it was:
+The entry has no `externalLinks`:
 
 ```json
 {"id":"gd01-619067","name":"Newtype Rising Booster Pack","setCode":"GD01",
  "releaseDate":"2025-07-25","image":"https://tcgplayer-cdn.tcgplayer.com/product/619067_400w.jpg",
- "externalLinks":{"tcgPlayerId":619067},
  "identifiers":{"csiId":"401200","mcmId":"812300","tcgplayerProductId":"619067"}}
 ```
 
 A product the file lists with no `tcgplayerProductId` is published after
 the catalog's sealed entries, in set code then name order, with the file's
-name and set code, no release date, no image, no TCGplayer link, and its
+name and set code, no release date, no image, no `tcgplayerProductId`, and its
 store ids:
 
 ```json
 {"id":"gd01-newtype-rising-booster-box-japanese","name":"Newtype Rising Booster Box (Japanese)",
- "setCode":"GD01","releaseDate":"","image":"","externalLinks":{},
+ "setCode":"GD01","releaseDate":"","image":"",
  "identifiers":{"csiId":"401234","mcmId":"812345"}}
 ```
 
@@ -187,10 +186,9 @@ folds to a catalog sealed product's in the same set is set aside, as
 above: TCGplayer sells it after all, and the list should give it that
 product's `tcgplayerProductId`.
 
-**A build's own bug.** The re-read refuses a sealed entry whose
-`identifiers` name a `tcgplayerProductId` other than the product it links,
-and one with no TCGplayer link that carries a `tcgplayerProductId` or no
-store id. The tail's sealed recount demands the catalog's sealed products
+**A build's own bug.** The re-read refuses a sealed entry that carries
+`externalLinks`, one whose `tcgplayerProductId` is present but unusable, and
+one that has none and no store id. The tail's sealed recount demands the catalog's sealed products
 plus exactly the list-only products added (`build.CheckSealed`).
 
 ## The workflows
@@ -243,10 +241,10 @@ jq -c '
   [ (.data.sealed // [])[],
     ((.data.pageProps.page.blades // [])[] | (.sealed.items // [])[]) ] as $s
   | { sealed: ($s | length),
-      catalog: ([$s[] | select(.externalLinks.tcgPlayerId)] | length),
-      catalog_with_store_id: ([$s[] | select(.externalLinks.tcgPlayerId and
+      catalog: ([$s[] | select(.identifiers.tcgplayerProductId)] | length),
+      catalog_with_store_id: ([$s[] | select(.identifiers.tcgplayerProductId and
           ((.identifiers // {}) | del(.tcgplayerProductId) | length > 0))] | length),
-      created: ([$s[] | select((.externalLinks.tcgPlayerId | not) and
+      created: ([$s[] | select((.identifiers.tcgplayerProductId | not) and
           ((.identifiers // {}) | length > 0))] | length),
       per_store: ([$s[] | (.identifiers // {}) | del(.tcgplayerProductId) | keys[]]
           | group_by(.) | map({(.[0]): length}) | add // {}) }' "$NEW"

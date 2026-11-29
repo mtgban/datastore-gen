@@ -112,7 +112,7 @@ from the North American row to the European one for those six - their
 only landing-changing difference, and exactly what the label exists to
 prevent. Reading the sibling's own rarity removes it.
 
-Coverage is unaffected: a minted row carries no `tcgPlayerId`, so it
+Coverage is unaffected: a minted row carries no `tcgplayerProductId`, so it
 never enters the catalog-coverage count (47032 of 47032 catalog card
 products carried, 0 skipped). Two builds from identical inputs are
 byte-identical.
@@ -183,20 +183,19 @@ American row to a European one.
 
 ## The identity guard
 
-`validate` accepts a card with no `tcgPlayerId` only when its number is
+`validate` accepts a card with no `tcgplayerProductId` only when its number is
 shaped `<PREFIX>-E###` and it carries a `konamiId` - the exact shape
-`mintEuropeanPrints` emits. Proved by mutating the real built output and
-re-running `validate` on it: a minted row with `externalLinks` stripped
-(no `konamiId`) is refused, `missing identity`; so is a priced row with
-`tcgPlayerId` zeroed. The shared-identity check keys a minted row on its
-number, not product 0: the runs of one European first print pass as one
-product's, the way a priced product's runs do, and two European first
-prints of one set are never folded into "the same card twice".
+`mintEuropeanPrints` emits. A minted row with no `identifiers` (no `konamiId`)
+is refused, `missing identity`; so is a priced row with `tcgplayerProductId`
+zeroed. The shared-identity check keys a minted row on its number, not
+product 0: the runs of one European first print pass as one product's, the
+way a priced product's runs do, and two European first prints of one set are
+never folded into "the same card twice".
 
 ## What go-mtgban needs before this publishes
 
 `matcher/yugioh`'s loader groups entries into products by `productKey`:
-a priced entry by its `tcgPlayerId`, a minted one by its number, so the
+a priced entry by its `tcgplayerProductId`, a minted one by its number, so the
 runs of one European first print load as one card with a uuid per run,
 the way a priced product's runs do. A loader that keys a minted entry on
 its own id reads the two runs as two cards of one identity: against

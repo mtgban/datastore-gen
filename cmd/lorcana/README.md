@@ -14,8 +14,10 @@ does not:
   other card would take it; a product id upstream puts on two cards is
   dropped from both and left to that match, since two cards sharing an id
   merge their price histories;
-- the extra product ids TCGplayer uses for a card's foil, which it sells as
-  a separate product (`tcgPlayerExtraIds`);
+- the extra product TCGplayer uses for a card's foil, which it sells as
+  a separate product (`tcgplayerAlternativeProductId` in `identifiers`); a
+  card takes at most one, and a further candidate is minted as a card of
+  its own;
 - the TCGplayer printing names each card is sold under, as each
   printing's `finish` (Normal, Holofoil, Cold Foil) — the catalog settles
   which of them exist, a printing TCGplayer prices a sku for being one that
