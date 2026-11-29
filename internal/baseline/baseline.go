@@ -58,9 +58,9 @@ type SealedEntry struct {
 	Identifiers map[string]any `json:"identifiers"`
 }
 
-// tcgPlayerID is the entry's TCGplayer product: identifiers.tcgplayerProductId
+// TCGplayerID is the entry's TCGplayer product: identifiers.tcgplayerProductId
 // where it has one, else its externalLinks.tcgPlayerId.
-func tcgPlayerID(ids map[string]any, link int) int {
+func TCGplayerID(ids map[string]any, link int) int {
 	switch held := ids["tcgplayerProductId"].(type) {
 	case string:
 		if id, err := strconv.Atoi(held); err == nil && id != 0 {
@@ -80,7 +80,7 @@ func tcgPlayerID(ids map[string]any, link int) int {
 func CountSealed(sealed []SealedEntry) int {
 	var n int
 	for _, product := range sealed {
-		if tcgPlayerID(product.Identifiers, product.ExternalLinks.TcgPlayerID) == 0 && len(product.Identifiers) > 0 {
+		if TCGplayerID(product.Identifiers, product.ExternalLinks.TcgPlayerID) == 0 && len(product.Identifiers) > 0 {
 			continue
 		}
 		n++
@@ -121,7 +121,7 @@ func Count(data []byte) (Counts, error) {
 	out.Sealed = CountSealed(doc.Sealed)
 	for _, card := range doc.Cards {
 		out.BySet[card.SetCode]++
-		product := tcgPlayerID(card.Identifiers, card.ExternalLinks.TcgPlayerID)
+		product := TCGplayerID(card.Identifiers, card.ExternalLinks.TcgPlayerID)
 		if id := fmt.Sprint(card.ID); product != 0 || card.ID != nil && id != "" {
 			out.Where[Identity(id, product, card.Finish)] = card.SetCode
 		}
