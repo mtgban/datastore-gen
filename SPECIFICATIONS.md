@@ -527,7 +527,9 @@ Per-game notes an agent needs:
   bucket with a witness-free election; the promo shelves (`shelfNames`)
   read a set name as provenance; `variantOnlyQuals` is the hand list of
   marks; 22-character tokens split at a set or Pokemon head when the tail
-  is a label the catalog writes on its own.
+  is a label the catalog writes on its own; a printing wearing a Play!
+  Pokemon event's token (`organizedPlayTokens`) also wears `organizedplay`,
+  the category Lorcana's upstream publishes and neither Pokemon source does.
 - **riftbound**: a group the gallery has no set for becomes its own set,
   including a group sold only sealed, so its sealed is not orphaned; a two-faced token product keeps both faces in
   its number; minted sets publish no size. A gallery render listing a card

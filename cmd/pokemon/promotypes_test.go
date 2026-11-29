@@ -156,3 +156,22 @@ func TestPromoTypesOfReadsTheFactsOffALabel(t *testing.T) {
 		}
 	}
 }
+
+// TestWithOrganizedPlay pins that a Play! Pokemon event's promotion adds the
+// category once, and that a promotion retail also hands out adds nothing.
+func TestWithOrganizedPlay(t *testing.T) {
+	for _, test := range []struct {
+		tags, want []string
+	}{
+		{[]string{"prerelease", "staff"}, []string{"prerelease", "staff", "organizedplay"}},
+		{[]string{"worldchampionships", "top16"}, []string{"worldchampionships", "top16", "organizedplay"}},
+		{[]string{"prerelease"}, []string{"prerelease"}},
+		{[]string{"gym"}, []string{"gym"}},
+		{nil, nil},
+	} {
+		got := withOrganizedPlay(slices.Clone(test.tags))
+		if !slices.Equal(got, test.want) {
+			t.Errorf("withOrganizedPlay(%q) = %q, want %q", test.tags, got, test.want)
+		}
+	}
+}

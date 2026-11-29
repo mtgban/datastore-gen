@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/mtgban/datastore-gen/internal/emit"
+	"github.com/mtgban/datastore-gen/internal/handtable"
 	"github.com/mtgban/datastore-gen/internal/vocabulary"
 )
 
@@ -336,4 +337,58 @@ func pokemonNames(cards []tcgdexCard) map[string]bool {
 		out[mtgmatcherNormalize(cards[i].Name)] = true
 	}
 	return out
+}
+
+// organizedPlayToken is the category of a Play! Pokemon event's promotions,
+// which neither the catalog nor tcgdex publishes: Lorcana's upstream names
+// the same one, and a consumer asks for it rather than for every event.
+const organizedPlayToken = "organizedplay"
+
+// organizedPlayTokens are the promotions Play! Pokemon hands out at its
+// events: championship and tournament stamps and placings, the League's,
+// Prize Pack cards and staff stamps. Prerelease promos also come in retail
+// Build & Battle boxes, and gym and in-store stamps are not clearly the
+// program's, so neither is here.
+var organizedPlayTokens = handtable.New("organizedPlayTokens", map[string]bool{
+	"prizepackseries": true,
+	// Championships
+	"worldchampionships": true, "northamericainternationalchampionship": true,
+	"europeinternationalchampionship": true, "northamericachampionships": true,
+	"europechampionships": true, "latinamericachampionships": true,
+	"oceaniachampionships": true, "asiachampionshipseries": true,
+	"nationalchampionships": true, "regionalchampionships": true,
+	"statechampionships": true, "citychampionships": true,
+	"arenacupchampionships": true, "championshippromo": true,
+	"championshipseries": true,
+	// Placings
+	"champion": true, "finalist": true, "semifinalist": true,
+	"quarterfinalist": true, "top4": true, "top8": true, "top16": true,
+	"top32": true, "1stplace": true, "2ndplace": true, "3rdplace": true,
+	"4thplace": true, "winner": true, "participation": true,
+	// Tournaments
+	"acetrainer": true, "battleroadspring": true, "battleroadautumn": true,
+	"poptournament": true, "grandprix": true, "stadiumchallenge": true,
+	"internationalchallenge": true,
+	// The League
+	"pokemonleague": true, "eleague": true,
+	"leaguecup": true, "leaguechallenge": true, "leaguepromo": true,
+	"wotcleaguepromo": true, "greatballleague": true, "ultraballleague": true,
+	"masterballleague": true,
+	// The program itself, and its staff
+	"playpokemon": true, "playerrewards": true, "staff": true,
+})
+
+// withOrganizedPlay adds organizedPlayToken to the tags of a printing that
+// wears one of organizedPlayTokens.
+func withOrganizedPlay(tags []string) []string {
+	organized := false
+	for _, tag := range tags {
+		if organizedPlayTokens.Has(tag) {
+			organized = true
+		}
+	}
+	if !organized {
+		return tags
+	}
+	return append(tags, organizedPlayToken)
 }
