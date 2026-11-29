@@ -1143,7 +1143,7 @@ func main() {
 				tags = slices.DeleteFunc(tags, func(tag string) bool {
 					return saysFinish(tag, finish)
 				})
-				entry.PromoTypes = tags
+				entry.PromoTypes = withOrganizedPlay(tags)
 				if len(left) > 0 {
 					leftOut[entry.ID] = left
 				}
