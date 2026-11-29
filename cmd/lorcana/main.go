@@ -1604,7 +1604,7 @@ func main() {
 	emit.DropEmptySets(sets, emit.SetsInUse(published, sealedItems))
 	sealedItems, created := createdSealed(sealedItems, sealedIDs, sets, published, build.ProductIDs(catalog.Products))
 	if len(sealedItems) > 0 {
-		doc["sealed"] = sealedItems
+		doc["sealed"] = emit.WithLinks(sealedItems)
 	}
 	doc["properties"] = properties
 	buf := b.Encode(doc)
@@ -1745,7 +1745,7 @@ func readDocument(data []byte, wantFinishes map[int][]string) (validate.Document
 			return out, counted, fmt.Errorf("duplicate card id %d", id)
 		}
 		cardIDs[id] = true
-		if err := validate.CardIdentifiers(entry); err != nil {
+		if err := validate.LinkedCardIdentifiers(entry); err != nil {
 			return out, counted, err
 		}
 		links, _ := entry["externalLinks"].(map[string]any)

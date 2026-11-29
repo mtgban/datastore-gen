@@ -1430,7 +1430,7 @@ func main() {
 			linked++
 		}
 	}
-	log.Printf("external links: %d cards carry their tcgdexId under externalLinks", linked)
+	log.Printf("identifiers: %d cards carry their tcgdexId under identifiers", linked)
 
 	// The stamp programmes Cardmarket shelves wider than anyone else.
 	var mkmMinted, mkmPassed int

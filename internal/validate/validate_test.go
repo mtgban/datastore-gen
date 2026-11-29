@@ -12,9 +12,9 @@ func envelope(payload string) []byte {
 
 const (
 	sets   = `"sets":{"AB":{"name":"Alpha"}}`
-	priced = `{"id":"ab1_100","name":"Ace","number":"1","setCode":"AB","rarity":"R","finish":"Normal","image":"https://tcgplayer-cdn.tcgplayer.com/product/100_400w.jpg","externalLinks":{"tcgPlayerId":100},"identifiers":{"tcgplayerProductId":"100"}}`
-	foil   = `{"id":"ab1_100_foil","name":"Ace","number":"1","setCode":"AB","rarity":"R","finish":"Foil","image":"https://tcgplayer-cdn.tcgplayer.com/product/100_400w.jpg","externalLinks":{"tcgPlayerId":100},"identifiers":{"tcgplayerProductId":"100"}}`
-	sealed = `"sealed":[{"id":"ab-900","name":"Box","setCode":"AB","externalLinks":{"tcgPlayerId":900}}]`
+	priced = `{"id":"ab1_100","name":"Ace","number":"1","setCode":"AB","rarity":"R","finish":"Normal","image":"https://tcgplayer-cdn.tcgplayer.com/product/100_400w.jpg","identifiers":{"tcgplayerProductId":"100"}}`
+	foil   = `{"id":"ab1_100_foil","name":"Ace","number":"1","setCode":"AB","rarity":"R","finish":"Foil","image":"https://tcgplayer-cdn.tcgplayer.com/product/100_400w.jpg","identifiers":{"tcgplayerProductId":"100"}}`
+	sealed = `"sealed":[{"id":"ab-900","name":"Box","setCode":"AB","identifiers":{"tcgplayerProductId":"900"}}]`
 )
 
 var rules = Rules{Game: "test", Identity: []string{"name", "number", "setCode", "rarity"}}
@@ -104,9 +104,9 @@ func TestOneFinishAgainstAnother(t *testing.T) {
 func TestSealedTheListAloneSells(t *testing.T) {
 	want := map[int][]string{100: {"Normal", "Foil"}}
 	created := func(extra string) []byte {
-		entry := `{"id":"ab-alpha-case","name":"Alpha Case","setCode":"AB","externalLinks":{}` + extra + `}`
+		entry := `{"id":"ab-alpha-case","name":"Alpha Case","setCode":"AB"` + extra + `}`
 		return envelope(`{"game":"test",` + sets + `,"cards":[` + priced + `,` + foil + `],"sealed":[` +
-			`{"id":"ab-900","name":"Box","setCode":"AB","externalLinks":{"tcgPlayerId":900},"identifiers":{"tcgplayerProductId":"900"}},` +
+			`{"id":"ab-900","name":"Box","setCode":"AB","identifiers":{"tcgplayerProductId":"900"}},` +
 			entry + `]}`)
 	}
 	for _, test := range []struct {
@@ -115,8 +115,8 @@ func TestSealedTheListAloneSells(t *testing.T) {
 		{"a store id", `,"identifiers":{"mcmId":"731234"}`, ""},
 		{"no identifiers", ``, "missing identity"},
 		{"empty identifiers", `,"identifiers":{}`, "missing identity"},
-		{"only a tcgplayer id", `,"identifiers":{"tcgplayerProductId":"900"}`, "missing identity"},
-		{"a tcgplayer id beside a store id", `,"identifiers":{"tcgplayerProductId":"900","mcmId":"1"}`, "missing identity"},
+		{"only a tcgplayer id", `,"identifiers":{"tcgplayerProductId":"900"}`, ""},
+		{"a tcgplayer id beside a store id", `,"identifiers":{"tcgplayerProductId":"900","mcmId":"1"}`, ""},
 		{"an id that is no string", `,"identifiers":{"mcmId":731234}`, "cannot unmarshal"},
 		{"an unknown name alone", `,"identifiers":{"bogus":"x"}`, "missing identity"},
 		{"an empty store id alone", `,"identifiers":{"mcmId":""}`, "missing identity"},
@@ -132,45 +132,52 @@ func TestSealedTheListAloneSells(t *testing.T) {
 	}
 }
 
-// TestSealedLinkAgreesWithItsIdentifiers pins the refusal of a sealed entry
-// whose link and identifiers name two products: both are spelled from one
-// product id, so only a build's own bug can part them.
-func TestSealedLinkAgreesWithItsIdentifiers(t *testing.T) {
+// TestSealedRefusesExternalLinks pins that a sealed entry carrying the
+// externalLinks key is refused, whatever it holds.
+func TestSealedRefusesExternalLinks(t *testing.T) {
 	want := map[int][]string{100: {"Normal", "Foil"}}
-	doc := func(identifiers string) []byte {
-		return envelope(`{"game":"test",` + sets + `,"cards":[` + priced + `,` + foil + `],"sealed":[` +
-			`{"id":"ab-900","name":"Box","setCode":"AB","externalLinks":{"tcgPlayerId":900},"identifiers":` + identifiers + `}]}`)
-	}
-	if _, err := Datastore(doc(`{"tcgplayerProductId":"900","mcmId":"1"}`), want, rules); err != nil {
-		t.Errorf("agreeing: %v", err)
-	}
-	if _, err := Datastore(doc(`{"mcmId":"1"}`), want, rules); err != nil {
-		t.Errorf("no tcgplayer identifier: %v", err)
-	}
-	_, err := Datastore(doc(`{"tcgplayerProductId":"901","mcmId":"1"}`), want, rules)
-	if err == nil || !strings.Contains(err.Error(), "links product 900 but its identifiers name 901") {
-		t.Errorf("disagreeing: %v", err)
+	for _, links := range []string{`{"tcgPlayerId":900}`, `{}`} {
+		data := envelope(`{"game":"test",` + sets + `,"cards":[` + priced + `,` + foil + `],"sealed":[` +
+			`{"id":"ab-900","name":"Box","setCode":"AB","externalLinks":` + links + `,"identifiers":{"tcgplayerProductId":"900"}}]}`)
+		if _, err := Datastore(data, want, rules); err == nil || !strings.Contains(err.Error(), "sealed ab-900: externalLinks") {
+			t.Errorf("links %s: %v", links, err)
+		}
 	}
 }
 
-// TestCardIdentifiers pins that a card's identifiers hold what its links
-// hold, name for name and value for value.
+// TestLinkReadsIdentifiers pins that Link takes a link's name and reads the
+// identifier it is published under.
+func TestLinkReadsIdentifiers(t *testing.T) {
+	c := Card{Entry: map[string]any{"identifiers": map[string]any{
+		"fabId": "F1", "konamiId": "123", "tcgplayerProductId": "100", "mcmId": "7", "cardtraderId": "9"}}}
+	for link, want := range map[string]string{"fabId": "F1", "konamiId": "123", "tcgPlayerId": "100",
+		"cardmarketId": "7", "cardTraderId": "9", "bandaiId": ""} {
+		if got := c.Link(link); got != want {
+			t.Errorf("Link(%q) = %q, want %q", link, got, want)
+		}
+	}
+	data := envelope(`{"game":"test",` + sets + `,"cards":[` + priced + `]}`)
+	doc, err := Flat(data)
+	if err != nil || doc.Cards[0].TcgPlayerID != 100 {
+		t.Errorf("Flat read product %d, %v", doc.Cards[0].TcgPlayerID, err)
+	}
+}
+
+// TestCardIdentifiers pins that a card carrying externalLinks is refused
+// and identifiers keep their shape.
 func TestCardIdentifiers(t *testing.T) {
 	for _, test := range []struct {
 		desc, entry, refused string
 	}{
-		{"agreeing", `{"id":"a","externalLinks":{"tcgPlayerId":100,"cardmarketId":7},"identifiers":{"tcgplayerProductId":"100","mcmId":"7"}}`, ""},
-		{"both absent", `{"id":"a"}`, ""},
-		{"a link no identifier names", `{"id":"a","externalLinks":{"tcgPlayerId":100,"cardmarketId":7},"identifiers":{"tcgplayerProductId":"100"}}`, "card a: identifier mcmId is"},
-		{"another value", `{"id":"a","externalLinks":{"tcgPlayerId":100},"identifiers":{"tcgplayerProductId":"101"}}`, `card a: identifier tcgplayerProductId is "101", its links say "100"`},
-		{"identifiers with no links", `{"id":"a","identifiers":{"mcmId":"7"}}`, "card a: identifier mcmId"},
-		{"links with no identifiers", `{"id":"a","externalLinks":{"tcgPlayerId":100}}`, "card a: identifier tcgplayerProductId"},
-		{"a number value", `{"id":"a","externalLinks":{"tcgPlayerId":100},"identifiers":{"tcgplayerProductId":100}}`, "card a: identifier tcgplayerProductId is not a string"},
+		{"identifiers", `{"id":"a","identifiers":{"tcgplayerProductId":"100","mcmId":"7"}}`, ""},
+		{"neither", `{"id":"a"}`, ""},
+		{"links beside identifiers", `{"id":"a","externalLinks":{"tcgPlayerId":100},"identifiers":{"tcgplayerProductId":"100"}}`, "card a: externalLinks"},
+		{"links alone", `{"id":"a","externalLinks":{"tcgPlayerId":100}}`, "card a: externalLinks"},
+		{"empty links", `{"id":"a","externalLinks":{}}`, "card a: externalLinks"},
+		{"a number value", `{"id":"a","identifiers":{"tcgplayerProductId":100}}`, "card a: identifier tcgplayerProductId is not a string"},
 		{"a string, not an object", `{"id":"a","identifiers":"junk"}`, "card a: identifiers must be a non-empty object"},
 		{"an array, not an object", `{"id":"a","identifiers":[]}`, "card a: identifiers must be a non-empty object"},
 		{"an empty object", `{"id":"a","identifiers":{}}`, "card a: identifiers must be a non-empty object"},
-		{"an empty object beside url links", `{"id":"a","externalLinks":{"tcgPlayerUrl":"u"},"identifiers":{}}`, "card a: identifiers must be a non-empty object"},
-		{"url links only", `{"id":"a","externalLinks":{"tcgPlayerUrl":"u"}}`, ""},
 	} {
 		var entry map[string]any
 		if err := json.Unmarshal([]byte(test.entry), &entry); err != nil {
@@ -186,13 +193,13 @@ func TestCardIdentifiers(t *testing.T) {
 	}
 }
 
-// TestDatastoreRefusesACardWhoseIdentifiersDisagree pins the check on the
-// whole document.
-func TestDatastoreRefusesACardWhoseIdentifiersDisagree(t *testing.T) {
+// TestDatastoreRefusesACardWithExternalLinks pins the check on the whole
+// document.
+func TestDatastoreRefusesACardWithExternalLinks(t *testing.T) {
 	want := map[int][]string{100: {"Normal", "Foil"}}
-	bad := strings.Replace(foil, `"tcgplayerProductId":"100"`, `"tcgplayerProductId":"999"`, 1)
+	bad := strings.Replace(foil, `"identifiers"`, `"externalLinks":{"tcgPlayerId":100},"identifiers"`, 1)
 	data := envelope(`{"game":"test",` + sets + `,"cards":[` + priced + `,` + bad + `],` + sealed + `}`)
-	if _, err := Datastore(data, want, rules); err == nil || !strings.Contains(err.Error(), "card ab1_100_foil") {
+	if _, err := Datastore(data, want, rules); err == nil || !strings.Contains(err.Error(), "card ab1_100_foil: externalLinks") {
 		t.Errorf("err = %v, want a refusal naming the card", err)
 	}
 }

@@ -849,7 +849,7 @@ func readDocument(data []byte) (out validate.Document, sets, cards, sealed, iden
 			if id == "" || name == "" {
 				return out, 0, 0, 0, 0, fmt.Errorf("printing %q (%s) missing identity", name, id)
 			}
-			if err := validate.CardIdentifiers(item); err != nil {
+			if err := validate.LinkedCardIdentifiers(item); err != nil {
 				return out, 0, 0, 0, 0, err
 			}
 			links, _ := item["externalLinks"].(map[string]any)
@@ -1491,7 +1491,7 @@ func main() {
 		strings.ToLower, build.ItemIDs(cardItems), build.ProductIDs(catalog.Products))
 	created := len(sealedItems) - before
 	if len(sealedItems) > 0 {
-		gallery["sealed"] = map[string]any{"items": sealedItems}
+		gallery["sealed"] = map[string]any{"items": emit.WithLinks(sealedItems)}
 	}
 	sets["items"] = setItems
 	cards["items"] = cardItems

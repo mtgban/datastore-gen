@@ -2226,7 +2226,7 @@ func main() {
 			linked++
 		}
 	}
-	log.Printf("external links: %d cards carry their bandaiId under externalLinks", linked)
+	log.Printf("identifiers: %d cards carry their bandaiId under identifiers", linked)
 
 	log.Printf("release dates: %d printings dated by a year their label stated, where the set states another",
 		datePrintings(cards, sets, statedOn))

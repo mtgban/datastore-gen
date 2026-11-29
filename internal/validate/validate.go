@@ -71,11 +71,12 @@ func (c Card) Values(name string) []string {
 	return slices.DeleteFunc(values, func(value string) bool { return value == "" })
 }
 
-// Link reads one of the entry's externalLinks as a string, "" where it is
-// absent.
+// Link reads the identifier of the link named as a string, "" where it is
+// absent: "fabId" reads identifiers.fabId, "tcgPlayerId" reads
+// identifiers.tcgplayerProductId.
 func (c Card) Link(name string) string {
-	links, _ := c.Entry["externalLinks"].(map[string]any)
-	return say(links[name])
+	ids, _ := c.Entry["identifiers"].(map[string]any)
+	return say(ids[emit.IdentifierName(name)])
 }
 
 // Sealed is a sealed entry as the checks read it.
@@ -175,12 +176,10 @@ func Flat(data []byte) (Document, error) {
 		} `json:"sets"`
 		Cards  []map[string]any `json:"cards"`
 		Sealed []struct {
-			ID            string `json:"id"`
-			Name          string `json:"name"`
-			SetCode       string `json:"setCode"`
-			ExternalLinks struct {
-				TcgPlayerID int `json:"tcgPlayerId"`
-			} `json:"externalLinks"`
+			ID          string            `json:"id"`
+			Name        string            `json:"name"`
+			SetCode     string            `json:"setCode"`
+			Links       json.RawMessage   `json:"externalLinks"`
 			Identifiers map[string]string `json:"identifiers"`
 		} `json:"sealed"`
 	}
@@ -199,29 +198,47 @@ func Flat(data []byte) (Document, error) {
 			ID: say(entry["id"]), Name: say(entry["name"]), Number: say(entry["number"]),
 			SetCode: say(entry["setCode"]), Finish: say(entry["finish"]), Entry: entry,
 		}
-		if links, ok := entry["externalLinks"].(map[string]any); ok {
-			if id, ok := links["tcgPlayerId"].(float64); ok {
-				out.Cards[i].TcgPlayerID = int(id)
-			}
-		}
 		if err := CardIdentifiers(entry); err != nil {
 			return out, err
 		}
+		out.Cards[i].TcgPlayerID, _ = strconv.Atoi(out.Cards[i].Link("tcgPlayerId"))
 	}
 	out.Sealed = make([]Sealed, len(doc.Sealed))
 	for i, product := range doc.Sealed {
-		out.Sealed[i] = Sealed{
-			ID: product.ID, Name: product.Name, SetCode: product.SetCode,
-			TcgPlayerID: product.ExternalLinks.TcgPlayerID, Identifiers: product.Identifiers,
+		if product.Links != nil {
+			return out, fmt.Errorf("sealed %s: externalLinks is no longer published, its ids belong under identifiers", product.ID)
 		}
+		out.Sealed[i] = Sealed{
+			ID: product.ID, Name: product.Name, SetCode: product.SetCode, Identifiers: product.Identifiers,
+		}
+		out.Sealed[i].TcgPlayerID, _ = strconv.Atoi(product.Identifiers[sealedids.TCGplayer])
 	}
 	return out, nil
 }
 
-// CardIdentifiers refuses an entry whose identifiers are not exactly the
-// ids its externalLinks hold, both absent counting as equal. A present
-// object is non-empty and holds only strings.
+// CardIdentifiers refuses a card entry that still carries externalLinks.
+// A present identifiers is a non-empty object that holds only strings.
 func CardIdentifiers(entry map[string]any) error {
+	if _, found := entry["externalLinks"]; found {
+		return fmt.Errorf("card %s: externalLinks is no longer published, its ids belong under identifiers", say(entry["id"]))
+	}
+	if raw, found := entry["identifiers"]; found {
+		held, isObject := raw.(map[string]any)
+		if !isObject || len(held) == 0 {
+			return fmt.Errorf("card %s: identifiers must be a non-empty object", say(entry["id"]))
+		}
+		for name, value := range held {
+			if _, isString := value.(string); !isString {
+				return fmt.Errorf("card %s: identifier %s is not a string", say(entry["id"]), name)
+			}
+		}
+	}
+	return nil
+}
+
+// LinkedCardIdentifiers refuses an entry whose identifiers are not exactly
+// the ids its externalLinks hold, for the games still publishing both.
+func LinkedCardIdentifiers(entry map[string]any) error {
 	links, _ := entry["externalLinks"].(map[string]any)
 	want, _ := emit.IdentifiersOf(links)
 	got := map[string]string{}
@@ -401,13 +418,6 @@ func Check(doc Document, wantFinishes map[int][]string, rules Rules) (Counts, er
 		}
 		if !idShape.MatchString(product.ID) {
 			return out, fmt.Errorf("sealed %q has a uuid nothing can carry: %q", product.Name, product.ID)
-		}
-		// Both are spelled from one product id, so only a build's own bug
-		// parts them, and a consumer would not know which to believe.
-		if named, found := product.Identifiers[sealedids.TCGplayer]; found && product.TcgPlayerID != 0 &&
-			named != strconv.Itoa(product.TcgPlayerID) {
-			return out, fmt.Errorf("sealed %q (%s) links product %d but its identifiers name %s",
-				product.Name, product.ID, product.TcgPlayerID, named)
 		}
 		if sealedIDs[product.ID] {
 			return out, fmt.Errorf("duplicate sealed id %s", product.ID)

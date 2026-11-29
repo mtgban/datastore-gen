@@ -748,7 +748,7 @@ func TestSpellRarities(t *testing.T) {
 
 // TestCardEncodesInDeclaredOrder pins what a card publishes when almost
 // nothing is set: the five fields every card carries, in SPECIFICATIONS §2.2's
-// order, and no externalLinks on a card that links nothing.
+// order, and never an externalLinks key.
 func TestCardEncodesInDeclaredOrder(t *testing.T) {
 	got, err := json.Marshal(&Card{ID: "gd01-001", Name: "Gundam", SetCode: "GD01"})
 	if err != nil {
@@ -763,9 +763,9 @@ func TestCardEncodesInDeclaredOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want = `"externalLinks":{"tcgPlayerId":5},"identifiers":{"tcgplayerProductId":"5"}}`
-	if !bytes.HasSuffix(got, []byte(want)) {
-		t.Errorf("encoded %s, want it to end %s", got, want)
+	want = `"identifiers":{"tcgplayerProductId":"5"}}`
+	if !bytes.HasSuffix(got, []byte(want)) || bytes.Contains(got, []byte("externalLinks")) {
+		t.Errorf("encoded %s, want it to end %s with no externalLinks", got, want)
 	}
 }
 
@@ -842,8 +842,8 @@ func TestIdentify(t *testing.T) {
 	}
 }
 
-// TestSealedIdentifiers pins the identifiers object after externalLinks,
-// and its absence when the build was given no ids.
+// TestSealedIdentifiers pins the identifiers object as the last field and
+// no externalLinks, and its absence when a product has no ids.
 func TestSealedIdentifiers(t *testing.T) {
 	with := Sealed{
 		ExternalLinks: Links{TCGPlayerID: 5},
@@ -853,7 +853,7 @@ func TestSealedIdentifiers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `"externalLinks":{"tcgPlayerId":5},"identifiers":{"mcmId":"7","tcgplayerProductId":"5"}}`
+	want := `"image":"","identifiers":{"mcmId":"7","tcgplayerProductId":"5"}}`
 	if !bytes.HasSuffix(encoded, []byte(want)) {
 		t.Errorf("encoded %s, want it to end %s", encoded, want)
 	}
@@ -862,8 +862,28 @@ func TestSealedIdentifiers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want = `{"id":"","name":"","setCode":"","releaseDate":"","image":"","externalLinks":{"tcgPlayerId":5}}`
+	want = `{"id":"","name":"","setCode":"","releaseDate":"","image":""}`
 	if string(encoded) != want {
 		t.Errorf("encoded %s, want %s", encoded, want)
+	}
+}
+
+func TestIdentifySealed(t *testing.T) {
+	d := &Datastore{Sealed: []*Sealed{
+		{ID: "a", ExternalLinks: Links{TCGPlayerID: 5}},
+		{ID: "b", Identifiers: map[string]string{"mcmId": "7"}},
+		{ID: "c", ExternalLinks: Links{TCGPlayerID: 6}, Identifiers: map[string]string{"tcgplayerProductId": "60", "mcmId": "8"}},
+		{ID: "d", ExternalLinks: Links{TCGPlayerID: 9}, Identifiers: map[string]string{"mcmId": "9"}},
+	}}
+	d.Identify()
+	for i, want := range []map[string]string{
+		{"tcgplayerProductId": "5"},
+		{"mcmId": "7"},
+		{"tcgplayerProductId": "6", "mcmId": "8"},
+		{"tcgplayerProductId": "9", "mcmId": "9"},
+	} {
+		if got := d.Sealed[i].Identifiers; !maps.Equal(got, want) {
+			t.Errorf("sealed %s identifiers %v, want %v", d.Sealed[i].ID, got, want)
+		}
 	}
 }
