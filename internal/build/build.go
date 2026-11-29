@@ -122,14 +122,14 @@ func (b *Build) SealedIDs() *sealedids.IDs {
 		log.Printf("sealed ids: read %d products, %d of them not sold by TCGplayer", products, unsold)
 		if dropped := ids.Dropped(); len(dropped) > 0 {
 			log.Printf("sealed ids: %d identifiers dropped, an unknown name or a store id empty or padded: %s",
-				len(dropped), capped(dropped))
+				len(dropped), Capped(dropped))
 		}
 	}
 	return ids
 }
 
-// capped joins the first ten items and counts the rest.
-func capped(items []string) string {
+// Capped joins the first ten items and counts the rest.
+func Capped(items []string) string {
 	const shown = 10
 	if len(items) <= shown {
 		return strings.Join(items, ", ")
@@ -372,10 +372,10 @@ func CreatedSealed(sealed []*emit.Sealed, ids *sealedids.IDs, sets func(code str
 		}
 	}
 	if len(gone) > 0 {
-		log.Printf("sealed ids: %d products the catalog no longer has: %s", len(gone), capped(gone))
+		log.Printf("sealed ids: %d products the catalog no longer has: %s", len(gone), Capped(gone))
 	}
 	if len(cards) > 0 {
-		log.Printf("sealed ids: %d listed products the catalog sells as cards: %s", len(cards), capped(cards))
+		log.Printf("sealed ids: %d listed products the catalog sells as cards: %s", len(cards), Capped(cards))
 	}
 	created := ids.Created()
 	if len(created) == 0 {
@@ -427,7 +427,7 @@ func CreatedSealed(sealed []*emit.Sealed, ids *sealedids.IDs, sets func(code str
 		})
 	}
 	if len(setAside) > 0 {
-		log.Printf("sealed ids: %d listed products not published: %s", len(setAside), capped(setAside))
+		log.Printf("sealed ids: %d listed products not published: %s", len(setAside), Capped(setAside))
 	}
 	return sealed
 }
@@ -530,6 +530,9 @@ func CheckSealed(counted, catalog, created int) error {
 // and the game's rules, recounts the sealed side, and writes it once the
 // baseline guard lets it through.
 func (b *Build) Publish(doc *emit.Datastore, c Contract) {
+	if crowded := doc.Identify(); len(crowded) > 0 {
+		log.Printf("identifiers: %d cards list more than one id, the first is published: %s", len(crowded), Capped(crowded))
+	}
 	buf := b.Encode(doc)
 
 	// Re-read the encoded output and verify it structurally before
