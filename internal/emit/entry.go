@@ -60,8 +60,9 @@ type Card struct {
 	Attributes []string `json:"attributes,omitempty"`
 	Artist     string   `json:"artist,omitempty"`
 
-	Image         string `json:"image,omitempty"`
-	ExternalLinks Links  `json:"externalLinks,omitzero"`
+	Image string `json:"image,omitempty"`
+	// ExternalLinks is the builders' working value and is not published.
+	ExternalLinks Links `json:"-"`
 	// Identifiers holds every id ExternalLinks does, by go-mtgban's names.
 	Identifiers map[string]string `json:"identifiers,omitempty"`
 }
@@ -69,15 +70,38 @@ type Card struct {
 // Sealed is one sealed product (SPECIFICATIONS §2.3), every field but
 // Identifiers always published.
 type Sealed struct {
-	ID            string `json:"id"`
-	Name          string `json:"name"`
-	SetCode       string `json:"setCode"`
-	ReleaseDate   string `json:"releaseDate"`
-	Image         string `json:"image"`
-	ExternalLinks Links  `json:"externalLinks"`
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	SetCode     string `json:"setCode"`
+	ReleaseDate string `json:"releaseDate"`
+	Image       string `json:"image"`
+	// ExternalLinks is the builders' working value and is not published.
+	ExternalLinks Links `json:"-"`
 	// Identifiers are the product's ids by go-mtgban's identifier names,
-	// every one a string. Absent when the build was given no ids file.
+	// every one a string. Absent for a product with no TCGplayer id and
+	// no store ids.
 	Identifiers map[string]string `json:"identifiers,omitempty"`
+}
+
+// LinkedSealed is a sealed entry published with its externalLinks, which
+// Sealed no longer is.
+type LinkedSealed struct {
+	ID            string            `json:"id"`
+	Name          string            `json:"name"`
+	SetCode       string            `json:"setCode"`
+	ReleaseDate   string            `json:"releaseDate"`
+	Image         string            `json:"image"`
+	ExternalLinks Links             `json:"externalLinks"`
+	Identifiers   map[string]string `json:"identifiers,omitempty"`
+}
+
+// WithLinks gives the entries as LinkedSealed, in order.
+func WithLinks(items []*Sealed) []LinkedSealed {
+	out := make([]LinkedSealed, len(items))
+	for i, s := range items {
+		out[i] = LinkedSealed{s.ID, s.Name, s.SetCode, s.ReleaseDate, s.Image, s.ExternalLinks, s.Identifiers}
+	}
+	return out
 }
 
 // Printing is one finish of a card in the two games that publish their
@@ -90,10 +114,10 @@ type Printing struct {
 	PromoTypes []string `json:"promoTypes,omitempty"`
 }
 
-// Links is an entry's externalLinks: the TCGplayer product on every priced
-// entry, and the upstream's id beside it or in its place. A minted entry
-// links nothing and publishes no externalLinks at all, unless it names the
-// product TCGplayer sold it as before deleting it.
+// Links is the ids an entry carries while it is built: the TCGplayer
+// product on every priced entry, and the upstream's id beside it or in its
+// place. A minted entry links nothing, unless it names the product
+// TCGplayer sold it as before deleting it.
 type Links struct {
 	TCGPlayerID int `json:"tcgPlayerId,omitempty"`
 	// FormerTCGPlayerIDs are products TCGplayer deleted that sold this card,
@@ -108,7 +132,7 @@ type Links struct {
 	CardTraderID int    `json:"cardTraderId,omitempty"`
 }
 
-// idNames maps each externalLinks key to its identifiers name. A list key
+// idNames maps each link key to its identifiers name. A list key
 // publishes its first id.
 var idNames = []struct{ link, name string }{
 	{"tcgPlayerId", "tcgplayerProductId"},
@@ -131,6 +155,17 @@ func (l Links) Identifiers() (ids map[string]string, crowded bool) {
 		"fabId": l.FabID, "bandaiId": l.BandaiID, "konamiId": l.KonamiID, "tcgdexId": l.TcgdexID,
 		"formerTcgPlayerIds": l.FormerTCGPlayerIDs,
 	})
+}
+
+// IdentifierName is the identifiers name of the link named, the link's own
+// name where the table has none.
+func IdentifierName(link string) string {
+	for _, n := range idNames {
+		if n.link == link {
+			return n.name
+		}
+	}
+	return link
 }
 
 // IdentifiersOf reads a raw link map the way Links.Identifiers reads the
@@ -194,9 +229,26 @@ func spellID(v any) string {
 	return ""
 }
 
-// Identify sets every card's Identifiers from its ExternalLinks and
-// returns the ids of the cards whose lists hold more than one id.
+// SealedIdentifiers adds the TCGplayer product to a sealed entry's
+// Identifiers, replacing any other id the entry held for it.
+func SealedIdentifiers(s *Sealed) {
+	name := IdentifierName("tcgPlayerId")
+	if s.ExternalLinks.TCGPlayerID == 0 {
+		return
+	}
+	if s.Identifiers == nil {
+		s.Identifiers = map[string]string{}
+	}
+	s.Identifiers[name] = strconv.Itoa(s.ExternalLinks.TCGPlayerID)
+}
+
+// Identify sets every card's Identifiers from its ExternalLinks, fills
+// each sealed entry's TCGplayer product, and returns the ids of the cards
+// whose lists hold more than one id.
 func (d *Datastore) Identify() []string {
+	for _, s := range d.Sealed {
+		SealedIdentifiers(s)
+	}
 	var crowded []string
 	for _, c := range d.Cards {
 		ids, many := c.ExternalLinks.Identifiers()

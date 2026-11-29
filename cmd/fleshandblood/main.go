@@ -1164,7 +1164,7 @@ func main() {
 			linked++
 		}
 	}
-	log.Printf("external links: %d cards carry their fabId under externalLinks", linked)
+	log.Printf("identifiers: %d cards carry their fabId under identifiers", linked)
 
 	doc := &emit.Datastore{
 		Game:       "fleshandblood",

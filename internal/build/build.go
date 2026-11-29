@@ -526,12 +526,22 @@ func CheckSealed(counted, catalog, created int) error {
 	return nil
 }
 
+// CheckCrowded refuses cards whose list holds more than one id: only the
+// first would be published, and the rest lost.
+func CheckCrowded(crowded []string) error {
+	if len(crowded) == 0 {
+		return nil
+	}
+	return fmt.Errorf("%d cards list more than one id and only the first would be published: %s; refusing to publish",
+		len(crowded), Capped(crowded))
+}
+
 // Publish encodes the document, re-reads it against the coverage contract
 // and the game's rules, recounts the sealed side, and writes it once the
 // baseline guard lets it through.
 func (b *Build) Publish(doc *emit.Datastore, c Contract) {
-	if crowded := doc.Identify(); len(crowded) > 0 {
-		log.Printf("identifiers: %d cards list more than one id, the first is published: %s", len(crowded), Capped(crowded))
+	if err := CheckCrowded(doc.Identify()); err != nil {
+		log.Fatalln("identifiers:", err)
 	}
 	buf := b.Encode(doc)
 

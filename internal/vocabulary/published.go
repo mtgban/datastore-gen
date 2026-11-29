@@ -29,7 +29,7 @@ var ErrNotDatastore = errors.New("no cards: this is not a built datastore")
 // this check is looking for, so the sentence cannot be what tells them
 // apart.
 var aside = map[string]bool{
-	"id": true, "image": true, "images": true, "externalLinks": true,
+	"id": true, "image": true, "images": true,
 	"printings": true, "code": true, "identifiers": true,
 	"fullIdentifier": true, "variant": true,
 }
