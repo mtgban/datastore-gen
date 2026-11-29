@@ -746,6 +746,24 @@ func splitQualifiers(name string) (string, []string) {
 	return base, qualifiers
 }
 
+// stampLinks gives an item its externalLinks and identifiers from the bare
+// product id it carries, and neither when it has none.
+func stampLinks(item map[string]any) {
+	delete(item, "identifiers")
+	var links emit.Links
+	if id, ok := item["tcgplayerProductId"].(float64); ok && id != 0 {
+		links.TCGPlayerID = int(id)
+	} else if id, ok := item["tcgplayerProductId"].(int); ok && id != 0 {
+		links.TCGPlayerID = id
+	} else {
+		return
+	}
+	item["externalLinks"] = links
+	if ids, _ := links.Identifiers(); len(ids) > 0 {
+		item["identifiers"] = ids
+	}
+}
+
 // validate decodes an encoded datastore and checks its shape: the gallery
 // blade present, every set and printing carrying its identity, every id
 // unique across cards and sealed products alike, and every product the
@@ -830,6 +848,9 @@ func readDocument(data []byte) (out validate.Document, sets, cards, sealed, iden
 			// number has none.
 			if id == "" || name == "" {
 				return out, 0, 0, 0, 0, fmt.Errorf("printing %q (%s) missing identity", name, id)
+			}
+			if err := validate.CardIdentifiers(item); err != nil {
+				return out, 0, 0, 0, 0, err
 			}
 			links, _ := item["externalLinks"].(map[string]any)
 			product, _ := links["tcgPlayerId"].(float64)
@@ -1361,11 +1382,7 @@ func main() {
 				item["image"] = url
 			}
 		}
-		if id, ok := item["tcgplayerProductId"].(float64); ok && id != 0 {
-			item["externalLinks"] = emit.Links{TCGPlayerID: int(id)}
-		} else if id, ok := item["tcgplayerProductId"].(int); ok && id != 0 {
-			item["externalLinks"] = emit.Links{TCGPlayerID: id}
-		}
+		stampLinks(item)
 		// The build keys a row on the bare id until here; the file carries
 		// only the wrapped one, as every other game's does.
 		delete(item, "tcgplayerProductId")
