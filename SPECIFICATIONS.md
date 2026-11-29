@@ -187,6 +187,7 @@ Common to every game:
 | `originalReleaseDate` | a date a label stated that the set's date does not cover (§3.3) |
 | `image` | the catalog image at the 400-wide rendition; Pokemon and Lorcana also carry `images.{full,thumbnail}` |
 | `externalLinks` | `tcgPlayerId` on every priced entry; the upstream id beside it or instead of it: `fabId`, `tcgdexId`, `cardmarketId`, `bandaiId`, `konamiId`, `cardTraderId`; `formerTcgPlayerIds`, the products TCGplayer deleted that sold the card |
+| `identifiers` | the ids `externalLinks` holds, the first of each list, as strings under go-mtgban's names (below) |
 | `color`, `pitch`, `type`, `attribute`, `artist` | game facts where the source carries them: Flesh and Blood `pitch` ("Red", "Yellow" or "Blue") in place of a colour, Gundam and Palworld colour and card type, Yu-Gi-Oh attribute, One Piece colour and type |
 | `colors`, `pitches`, `attributes`, `types` | the same facts as lists, each under the game's own name, which is what a reader takes: One Piece's, Lorcana's, Gundam's and Palworld's `colors`, Flesh and Blood's `pitches`, Yu-Gi-Oh's `attributes`, and the `types` a Pokemon prints (tcgdex's, else the catalog's Card Type; none on a Trainer or Energy). Riftbound's `domain.values` is a list already |
 
@@ -196,6 +197,27 @@ Per game, on top of the common keys: under `externalLinks`, `fabId`
 by the name), `cardmarketId` (lorcana, onepiece, pokemon),
 `cardTraderId` (lorcana, onepiece) and `formerTcgPlayerIds` (pokemon);
 `printings[]` (lorcana, §2.5).
+
+A card's `identifiers` sits beside its `externalLinks` and holds the same
+ids under go-mtgban's names:
+
+| `externalLinks` | `identifiers` |
+|---|---|
+| `tcgPlayerId` | `tcgplayerProductId` |
+| `cardmarketId` | `mcmId` |
+| `cardTraderId` | `cardtraderId` |
+| `fabId`, `bandaiId`, `konamiId`, `tcgdexId` | the same name |
+| `formerTcgPlayerIds` | `formerTcgPlayerId`, the first of the list |
+| `tcgPlayerExtraIds` | `tcgplayerAlternativeProductId`, the first of the list |
+| `cardmarketExtraIds` | `mcmAlternativeId`, the first of the list |
+
+Every value is a string, a number spelled as a decimal. A zero or empty id
+is left out, and a card with no id has no `identifiers` key. When the key
+is present its object is non-empty and every value a string. A card whose
+list holds more than one id is named in one log line of the build.
+Lorcana's `tcgPlayerUrl`, `cardmarketUrl` and `cardTraderUrl` have no
+identifier. The vocabulary check sets `identifiers` aside, as it does
+`externalLinks`. A sealed entry's `identifiers` are §2.3's.
 
 ### 2.3 Sealed
 
@@ -405,7 +427,9 @@ and a check that decoded the top level would validate a shape nothing
 publishes. Lorcana and Riftbound, whose documents hold a card's printings
 inside it, read theirs one printing at a time into the same checks.
 Refused
-in every game: a card missing its identity fields; an id outside the id
+in every game: a card whose `identifiers` are not exactly the ids its
+`externalLinks` hold (`validate.CardIdentifiers`); a card missing its
+identity fields; an id outside the id
 shape; a number carrying whitespace; a duplicate id; more than
 `emit.SharedIdentityLimit` (5) pairs of products wearing one identity
 (`name|number|setCode|variant|…`, the exact tuple per game) - fewer are a
@@ -576,7 +600,8 @@ struct encodes its fields in the order it declares them, which is the order
 §2 lists them in; a document `vocabulary.Fit` re-encodes comes out with a
 map's sorted keys instead. `FinishSlug`, `FinishSuffix`, `PlainPrinting`,
 `OrderedFinishes`, `PromoSlug`, `PlainQuotes`, `ImageURL`, `Fetch`,
-`StringsOf`, `ReadCatalog`, `Coverage`. The helpers every builder used to
+`StringsOf`, `ReadCatalog`, `Coverage`. `Links.Identifiers`, `IdentifiersOf`
+and `Datastore.Identify` spell a card's `identifiers` from its links. The helpers every builder used to
 carry; one spelling each. `ReadCatalog` reads the tcgdumper dump and
 refuses another game's; `Coverage` is the zero-skip invariant. `PromoSlug`
 and `FinishSlug` are one function under two names.
@@ -590,7 +615,7 @@ a discriminator that has to be fixed in eleven places is fixed in none.
 `LogCatalogf`, `GroupsByID`, `SplitProducts`, `Split`, `Coverage`,
 `LogCoverage`, `ProductsIn`, `Sets`, `SetTally`, `SealedEntries`,
 `GroupShelf`, `SealedIDs`, `CreatedSealed`, `AddCreated`, `ItemIDs`,
-`ProductIDs`, `Contract`, `CheckSealed`, `Publish`, `Encode`, `Write`. What every
+`ProductIDs`, `Capped`, `Contract`, `CheckSealed`, `Publish`, `Encode`, `Write`. What every
 builder's main does alike: the common flags (`-o`, `-tcg-catalog`,
 `-upstream-cache`, `-against`, `-against-tolerance`, `-baseline-fit`,
 `-sealed-ids`), the
@@ -600,14 +625,14 @@ sealed entry with the identifiers `-sealed-ids` holds for it), the
 entries for the products only that file lists (`CreatedSealed`, which
 `AddCreated` calls on a typed document and Lorcana and Riftbound call with
 `ItemIDs` of their cards), and the
-tail (encode, plain quotes, `FitInto`, re-read, sealed recount, baseline
+tail (`Publish` fills the cards' identifiers before it encodes; encode, plain quotes, `FitInto`, re-read, sealed recount, baseline
 guard, write). The builder calls each piece where its log goes, so the
 logs read as they did. Lorcana and riftbound take the flags, the catalog
 read, `SealedIDs`, `CreatedSealed`, `ItemIDs`, `CheckSealed`, `Encode` and
 `Write`, and read their own shapes back.
 
 **`internal/validate`** — `Rules`, `Card`, `Sealed`, `Counts`, `Datastore`,
-`SetCode`. The re-read of a built file six builders share (lorcana and
+`SetCode`, `CardIdentifiers`. The re-read of a built file six builders share (lorcana and
 riftbound read their own shapes): the shared checks once, and each game's
 identity fields, minted key and own checks as its `Rules`. A `Sealed`
 carries its `Identifiers`, which is what lets a product only the sealed
