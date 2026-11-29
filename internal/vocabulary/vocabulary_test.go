@@ -193,3 +193,22 @@ func TestPrintingTokensAreHeldToTheRules(t *testing.T) {
 func envelope(payload string) []byte {
 	return []byte(`{"meta":{"date":"2026-09-24","version":"1"},"data":` + payload + `}`)
 }
+
+// TestIdentifiersTellNoPrintingApart pins that two printings differing only
+// in the ids they carry are still alike.
+func TestIdentifiersTellNoPrintingApart(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "game.json")
+	body := `{"cards":[
+		{"id":"a","name":"Ace","setCode":"AB","identifiers":{"tcgplayerProductId":"1"}},
+		{"id":"b","name":"Ace","setCode":"AB","identifiers":{"tcgplayerProductId":"2"}}]}`
+	if err := os.WriteFile(path, envelope(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	printings, err := ReadDatastore(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if found := Check(printings, nil); len(found.Alike) != 1 {
+		t.Errorf("Check() found %v, want the two printings alike", found.Lines())
+	}
+}

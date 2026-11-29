@@ -30,7 +30,7 @@ var ErrNotDatastore = errors.New("no cards: this is not a built datastore")
 // apart.
 var aside = map[string]bool{
 	"id": true, "image": true, "images": true, "externalLinks": true,
-	"printings": true, "code": true,
+	"printings": true, "code": true, "identifiers": true,
 	"fullIdentifier": true, "variant": true,
 }
 
