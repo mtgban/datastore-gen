@@ -4,15 +4,13 @@ import (
 	"maps"
 	"strings"
 	"testing"
-
-	"github.com/mtgban/datastore-gen/internal/emit"
 )
 
-func TestStampLinksPublishesTheProductBothWays(t *testing.T) {
+func TestStampLinksPublishesTheProductUnderIdentifiers(t *testing.T) {
 	item := map[string]any{"tcgplayerProductId": float64(100), "identifiers": map[string]string{"mcmId": "1"}}
 	stampLinks(item)
-	if links, _ := item["externalLinks"].(emit.Links); links.TCGPlayerID != 100 {
-		t.Errorf("externalLinks %v", item["externalLinks"])
+	if _, found := item["externalLinks"]; found {
+		t.Errorf("an item with a product published its links %v", item["externalLinks"])
 	}
 	if got, _ := item["identifiers"].(map[string]string); !maps.Equal(got, map[string]string{"tcgplayerProductId": "100"}) {
 		t.Errorf("identifiers %v", item["identifiers"])
@@ -27,18 +25,20 @@ func TestStampLinksPublishesTheProductBothWays(t *testing.T) {
 	}
 }
 
-func TestReadDocumentRefusesDisagreeingIdentifiers(t *testing.T) {
-	const card = `{"id":"ogn-001-298","name":"Jinx","number":"1","setCode":"OGN","externalLinks":{"tcgPlayerId":100},` +
+func TestReadDocumentRefusesBadIdentifiers(t *testing.T) {
+	const card = `{"id":"ogn-001-298","name":"Jinx","number":"1","setCode":"OGN",%s` +
 		`"identifiers":%s,"printings":[{"finish":"Normal","id":"ogn-001-298"}]}`
 	for _, test := range []struct {
-		desc, identifiers, refused string
+		desc, links, identifiers, refused string
 	}{
-		{"agreeing", `{"tcgplayerProductId":"100"}`, ""},
-		{"a wrong id", `{"tcgplayerProductId":"101"}`, "identifier tcgplayerProductId"},
-		{"a null map", `null`, "identifiers must be a non-empty object"},
+		{"fine", "", `{"tcgplayerProductId":"100"}`, ""},
+		{"links still published", `"externalLinks":{"tcgPlayerId":100},`, `{"tcgplayerProductId":"100"}`, "externalLinks is no longer published"},
+		{"a number for an id", "", `{"tcgplayerProductId":100}`, "identifier tcgplayerProductId is not a string"},
+		{"a null map", "", `null`, "identifiers must be a non-empty object"},
 	} {
+		body := strings.Replace(strings.Replace(card, "%s", test.links, 1), "%s", test.identifiers, 1)
 		data := `{"meta":{"date":"2026-10-01","version":"1"},"data":{"pageProps":{"page":{"blades":[{"type":"riftboundCardGallery",` +
-			`"sets":{"items":[{"id":"OGN","name":"Origins"}]},"cards":{"items":[` + strings.Replace(card, "%s", test.identifiers, 1) + `]}}]}}}}`
+			`"sets":{"items":[{"id":"OGN","name":"Origins"}]},"cards":{"items":[` + body + `]}}]}}}}`
 		_, _, _, _, _, err := readDocument([]byte(data))
 		switch {
 		case test.refused == "" && err != nil:

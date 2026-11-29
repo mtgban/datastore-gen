@@ -48,6 +48,7 @@ import (
 	"github.com/mtgban/datastore-gen/internal/build"
 	"github.com/mtgban/datastore-gen/internal/emit"
 	"github.com/mtgban/datastore-gen/internal/handtable"
+	"github.com/mtgban/datastore-gen/internal/sealedids"
 	"github.com/mtgban/datastore-gen/internal/validate"
 	"github.com/mtgban/go-tcgplayer"
 )
@@ -746,8 +747,8 @@ func splitQualifiers(name string) (string, []string) {
 	return base, qualifiers
 }
 
-// stampLinks gives an item its externalLinks and identifiers from the bare
-// product id it carries, and neither when it has none.
+// stampLinks gives an item its identifiers from the bare product id it
+// carries, and none when it has none.
 func stampLinks(item map[string]any) {
 	delete(item, "identifiers")
 	var links emit.Links
@@ -758,7 +759,6 @@ func stampLinks(item map[string]any) {
 	} else {
 		return
 	}
-	item["externalLinks"] = links
 	if ids, _ := links.Identifiers(); len(ids) > 0 {
 		item["identifiers"] = ids
 	}
@@ -799,12 +799,10 @@ func readDocument(data []byte) (out validate.Document, sets, cards, sealed, iden
 					} `json:"cards"`
 					Sealed struct {
 						Items []struct {
-							ID            string `json:"id"`
-							Name          string `json:"name"`
-							SetCode       string `json:"setCode"`
-							ExternalLinks struct {
-								TcgPlayerID int `json:"tcgPlayerId"`
-							} `json:"externalLinks"`
+							ID          string            `json:"id"`
+							Name        string            `json:"name"`
+							SetCode     string            `json:"setCode"`
+							Links       json.RawMessage   `json:"externalLinks"`
 							Identifiers map[string]string `json:"identifiers"`
 						} `json:"items"`
 					} `json:"sealed"`
@@ -849,11 +847,12 @@ func readDocument(data []byte) (out validate.Document, sets, cards, sealed, iden
 			if id == "" || name == "" {
 				return out, 0, 0, 0, 0, fmt.Errorf("printing %q (%s) missing identity", name, id)
 			}
-			if err := validate.LinkedCardIdentifiers(item); err != nil {
+			if err := validate.CardIdentifiers(item); err != nil {
 				return out, 0, 0, 0, 0, err
 			}
-			links, _ := item["externalLinks"].(map[string]any)
-			product, _ := links["tcgPlayerId"].(float64)
+			held, _ := item["identifiers"].(map[string]any)
+			text, _ := held["tcgplayerProductId"].(string)
+			product, _ := strconv.Atoi(text)
 			if product != 0 {
 				identified++
 			}
@@ -868,13 +867,17 @@ func readDocument(data []byte) (out validate.Document, sets, cards, sealed, iden
 				printed["finish"] = finish
 				out.Cards = append(out.Cards, validate.Card{
 					ID: fmt.Sprint(printing["id"]), Name: name, Number: number, SetCode: setCode,
-					Finish: finish, TcgPlayerID: int(product), Entry: printed,
+					Finish: finish, TcgPlayerID: product, Entry: printed,
 				})
 			}
 		}
 		for _, product := range blade.Sealed.Items {
+			if product.Links != nil {
+				return out, 0, 0, 0, 0, fmt.Errorf("sealed %s: externalLinks is no longer published, its ids belong under identifiers", product.ID)
+			}
+			tcgID, _ := strconv.Atoi(product.Identifiers[sealedids.TCGplayer])
 			out.Sealed = append(out.Sealed, validate.Sealed{
-				ID: product.ID, Name: product.Name, SetCode: product.SetCode, TcgPlayerID: product.ExternalLinks.TcgPlayerID,
+				ID: product.ID, Name: product.Name, SetCode: product.SetCode, TcgPlayerID: tcgID,
 				Identifiers: product.Identifiers,
 			})
 		}
@@ -960,6 +963,7 @@ func countDatastore(data []byte) (baseline.Counts, error) {
 							ExternalLinks struct {
 								TcgPlayerID int `json:"tcgPlayerId"`
 							} `json:"externalLinks"`
+							Identifiers map[string]any `json:"identifiers"`
 						} `json:"items"`
 					} `json:"cards"`
 					Sealed struct {
@@ -981,8 +985,9 @@ func countDatastore(data []byte) (baseline.Counts, error) {
 		out.Sealed = baseline.CountSealed(blade.Sealed.Items)
 		for _, card := range blade.Cards.Items {
 			out.BySet[card.Set.Value.ID]++
-			if card.ID != "" || card.ExternalLinks.TcgPlayerID != 0 {
-				out.Where[baseline.Identity(card.ID, card.ExternalLinks.TcgPlayerID, "")] = card.Set.Value.ID
+			product := baseline.TCGplayerID(card.Identifiers, card.ExternalLinks.TcgPlayerID)
+			if card.ID != "" || product != 0 {
+				out.Where[baseline.Identity(card.ID, product, "")] = card.Set.Value.ID
 			}
 		}
 		return out, nil
@@ -1331,7 +1336,7 @@ func main() {
 			}
 			// Named as every other game names a sealed product; the gallery
 			// has none, so there is no vocabulary of its own to keep.
-			sealedItems = append(sealedItems, &emit.Sealed{
+			entry := &emit.Sealed{
 				ID:            fmt.Sprintf("%s-%d", strings.ToLower(code), product.ProductID),
 				Name:          product.Name,
 				SetCode:       code,
@@ -1339,7 +1344,9 @@ func main() {
 				Image:         emit.ImageURL(product.ImageURL),
 				ExternalLinks: emit.Links{TCGPlayerID: product.ProductID},
 				Identifiers:   sealedIDs.Identifiers(product.ProductID),
-			})
+			}
+			emit.SealedIdentifiers(entry)
+			sealedItems = append(sealedItems, entry)
 			// A group sold only sealed - accessories, a set before its
 			// cards - gets a set of its own, as the other builders mint.
 			if !knownSets[code] {
@@ -1491,7 +1498,7 @@ func main() {
 		strings.ToLower, build.ItemIDs(cardItems), build.ProductIDs(catalog.Products))
 	created := len(sealedItems) - before
 	if len(sealedItems) > 0 {
-		gallery["sealed"] = map[string]any{"items": emit.WithLinks(sealedItems)}
+		gallery["sealed"] = map[string]any{"items": sealedItems}
 	}
 	sets["items"] = setItems
 	cards["items"] = cardItems
