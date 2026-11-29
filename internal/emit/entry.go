@@ -1,8 +1,11 @@
 package emit
 
 import (
+	"encoding/json"
 	"fmt"
 	"log"
+	"math"
+	"strconv"
 	"strings"
 )
 
@@ -59,6 +62,8 @@ type Card struct {
 
 	Image         string `json:"image,omitempty"`
 	ExternalLinks Links  `json:"externalLinks,omitzero"`
+	// Identifiers holds every id ExternalLinks does, by go-mtgban's names.
+	Identifiers map[string]string `json:"identifiers,omitempty"`
 }
 
 // Sealed is one sealed product (SPECIFICATIONS §2.3), every field but
@@ -101,6 +106,106 @@ type Links struct {
 	BandaiID     string `json:"bandaiId,omitempty"`
 	KonamiID     int    `json:"konamiId,omitempty"`
 	CardTraderID int    `json:"cardTraderId,omitempty"`
+}
+
+// idNames maps each externalLinks key to its identifiers name. A list key
+// publishes its first id.
+var idNames = []struct{ link, name string }{
+	{"tcgPlayerId", "tcgplayerProductId"},
+	{"cardmarketId", "mcmId"},
+	{"cardTraderId", "cardtraderId"},
+	{"fabId", "fabId"},
+	{"bandaiId", "bandaiId"},
+	{"konamiId", "konamiId"},
+	{"tcgdexId", "tcgdexId"},
+	{"formerTcgPlayerIds", "formerTcgPlayerId"},
+	{"tcgPlayerExtraIds", "tcgplayerAlternativeProductId"},
+	{"cardmarketExtraIds", "mcmAlternativeId"},
+}
+
+// Identifiers gives the links' ids by their identifiers names, nil when
+// there are none. Crowded is true when a list holds more than one id.
+func (l Links) Identifiers() (ids map[string]string, crowded bool) {
+	return IdentifiersOf(map[string]any{
+		"tcgPlayerId": l.TCGPlayerID, "cardmarketId": l.CardmarketID, "cardTraderId": l.CardTraderID,
+		"fabId": l.FabID, "bandaiId": l.BandaiID, "konamiId": l.KonamiID, "tcgdexId": l.TcgdexID,
+		"formerTcgPlayerIds": l.FormerTCGPlayerIDs,
+	})
+}
+
+// IdentifiersOf reads a raw link map the way Links.Identifiers reads the
+// struct. A zero or empty id is left out and any other key is ignored.
+func IdentifiersOf(links map[string]any) (ids map[string]string, crowded bool) {
+	for _, n := range idNames {
+		value, found := links[n.link]
+		if !found {
+			continue
+		}
+		var list []any
+		switch v := value.(type) {
+		case []int:
+			for _, id := range v {
+				list = append(list, id)
+			}
+		case []any:
+			list = v
+		default:
+			list = []any{value}
+		}
+		if len(list) > 1 {
+			crowded = true
+		}
+		if len(list) == 0 {
+			continue
+		}
+		if id := spellID(list[0]); id != "" {
+			if ids == nil {
+				ids = map[string]string{}
+			}
+			ids[n.name] = id
+		}
+	}
+	return ids, crowded
+}
+
+// spellID spells a positive whole id as a plain decimal, a string as it is
+// and anything else, a zero or a fraction among it, as "".
+func spellID(v any) string {
+	switch id := v.(type) {
+	case string:
+		return id
+	case int:
+		if id > 0 {
+			return strconv.Itoa(id)
+		}
+	case int64:
+		if id > 0 {
+			return strconv.FormatInt(id, 10)
+		}
+	case float64:
+		if id > 0 && id == math.Trunc(id) {
+			return strconv.FormatFloat(id, 'f', -1, 64)
+		}
+	case json.Number:
+		if n, err := id.Int64(); err == nil && n > 0 {
+			return strconv.FormatInt(n, 10)
+		}
+	}
+	return ""
+}
+
+// Identify sets every card's Identifiers from its ExternalLinks and
+// returns the ids of the cards whose lists hold more than one id.
+func (d *Datastore) Identify() []string {
+	var crowded []string
+	for _, c := range d.Cards {
+		ids, many := c.ExternalLinks.Identifiers()
+		c.Identifiers = ids
+		if many {
+			crowded = append(crowded, c.ID)
+		}
+	}
+	return crowded
 }
 
 // Lists gives every card carrying a colour, a pitch or an attribute the

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -756,6 +757,88 @@ func TestCardEncodesInDeclaredOrder(t *testing.T) {
 	want := `{"id":"gd01-001","name":"Gundam","setCode":"GD01","rarity":"","finish":""}`
 	if string(got) != want {
 		t.Errorf("encoded %s, want %s", got, want)
+	}
+
+	got, err = json.Marshal(&Card{ID: "a", ExternalLinks: Links{TCGPlayerID: 5}, Identifiers: map[string]string{"tcgplayerProductId": "5"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want = `"externalLinks":{"tcgPlayerId":5},"identifiers":{"tcgplayerProductId":"5"}}`
+	if !bytes.HasSuffix(got, []byte(want)) {
+		t.Errorf("encoded %s, want it to end %s", got, want)
+	}
+}
+
+func TestLinksIdentifiers(t *testing.T) {
+	links := Links{TCGPlayerID: 616528, CardmarketID: 7, CardTraderID: 9, FabID: "f", BandaiID: "b",
+		KonamiID: 12345678, TcgdexID: "t", FormerTCGPlayerIDs: []int{5}}
+	want := map[string]string{"tcgplayerProductId": "616528", "mcmId": "7", "cardtraderId": "9", "fabId": "f",
+		"bandaiId": "b", "konamiId": "12345678", "tcgdexId": "t", "formerTcgPlayerId": "5"}
+	got, crowded := links.Identifiers()
+	if !maps.Equal(got, want) || crowded {
+		t.Errorf("got %v crowded %v, want %v", got, crowded, want)
+	}
+	if got, crowded := (Links{}).Identifiers(); got != nil || crowded {
+		t.Errorf("empty links gave %v, %v", got, crowded)
+	}
+	got, crowded = Links{FormerTCGPlayerIDs: []int{5, 6}}.Identifiers()
+	if !maps.Equal(got, map[string]string{"formerTcgPlayerId": "5"}) || !crowded {
+		t.Errorf("got %v crowded %v", got, crowded)
+	}
+}
+
+func TestIdentifiersOf(t *testing.T) {
+	want := map[string]string{"tcgplayerProductId": "616528", "mcmId": "7", "cardtraderId": "9",
+		"tcgplayerAlternativeProductId": "650001", "mcmAlternativeId": "800001"}
+	var decoded map[string]any
+	body := `{"tcgPlayerId":616528,"tcgPlayerUrl":"u","cardmarketId":7,"cardTraderId":9,"tcgPlayerExtraIds":[650001],"cardmarketExtraIds":[800001]}`
+	if err := json.Unmarshal([]byte(body), &decoded); err != nil {
+		t.Fatal(err)
+	}
+	if got, crowded := IdentifiersOf(decoded); !maps.Equal(got, want) || crowded {
+		t.Errorf("decoded: got %v crowded %v", got, crowded)
+	}
+	typed := map[string]any{"tcgPlayerId": 616528, "cardmarketId": int64(7), "cardTraderId": json.Number("9"),
+		"tcgPlayerExtraIds": []int{650001}, "cardmarketExtraIds": []int{800001}, "other": "x"}
+	if got, crowded := IdentifiersOf(typed); !maps.Equal(got, want) || crowded {
+		t.Errorf("typed: got %v crowded %v", got, crowded)
+	}
+	big, _ := IdentifiersOf(map[string]any{"tcgPlayerId": float64(12345678901)})
+	if !maps.Equal(big, map[string]string{"tcgplayerProductId": "12345678901"}) {
+		t.Errorf("big: got %v", big)
+	}
+	for _, odd := range []any{json.Number("1e3"), json.Number("0.0"), json.Number("-5"), -5, int64(-5), float64(-5), 1.5, json.Number("1.5")} {
+		if got, _ := IdentifiersOf(map[string]any{"tcgPlayerId": odd}); got != nil {
+			t.Errorf("%#v: got %v, want no id", odd, got)
+		}
+	}
+	empty := map[string]any{"tcgPlayerId": 0, "fabId": "", "tcgPlayerExtraIds": []any{}}
+	if got, _ := IdentifiersOf(empty); got != nil {
+		t.Errorf("empty: got %v", got)
+	}
+	got, crowded := IdentifiersOf(map[string]any{"tcgPlayerExtraIds": []any{float64(1), float64(2)}})
+	if !maps.Equal(got, map[string]string{"tcgplayerAlternativeProductId": "1"}) || !crowded {
+		t.Errorf("crowded: got %v crowded %v", got, crowded)
+	}
+	if got, crowded := IdentifiersOf(nil); got != nil || crowded {
+		t.Errorf("nil: got %v, %v", got, crowded)
+	}
+}
+
+func TestIdentify(t *testing.T) {
+	d := &Datastore{Cards: []*Card{
+		{ID: "a", ExternalLinks: Links{TCGPlayerID: 5}},
+		{ID: "b"},
+		{ID: "c", ExternalLinks: Links{FormerTCGPlayerIDs: []int{1, 2}}},
+	}}
+	crowded := d.Identify()
+	if !slices.Equal(crowded, []string{"c"}) {
+		t.Errorf("crowded %v", crowded)
+	}
+	if !maps.Equal(d.Cards[0].Identifiers, map[string]string{"tcgplayerProductId": "5"}) ||
+		d.Cards[1].Identifiers != nil ||
+		!maps.Equal(d.Cards[2].Identifiers, map[string]string{"formerTcgPlayerId": "1"}) {
+		t.Errorf("identifiers %v %v %v", d.Cards[0].Identifiers, d.Cards[1].Identifiers, d.Cards[2].Identifiers)
 	}
 }
 
