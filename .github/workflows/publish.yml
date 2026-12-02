@@ -1,5 +1,8 @@
 name: publish
 
+# go-tcgplayer's catalog dump starts this once a full night's dump is
+# uploaded, so every scheduled build reads that night's catalog; there is no
+# cron of its own to race the dump.
 run-name: publish (${{ inputs.game || 'all' }})
 
 on:
@@ -23,25 +26,14 @@ on:
           - pokemon
           - gundam
           - palworld
-  schedule:
-    # After the catalog dump, with margin for how late either of us runs.
-    # The dump is scheduled too and lands between 05:30 and 11:31 UTC, and
-    # GitHub can start this workflow hours after its cron; a run before the
-    # dump builds on the previous day's catalog.
-    #
-    # 12:37 clears the dump whether it lands at 05:30 or at 11:31, and the
-    # odd minute is deliberate: GitHub queues scheduled workflows and the
-    # top of the hour is the most contended slot on it, which is where the
-    # delay above is most likely coming from.
-    - cron: "37 12 * * *"
 
 permissions:
   contents: read
 
 jobs:
-  # Scheduled runs publish everything, manual runs honor the selection. The
-  # matrix context is not available in a job level if, so the selection is
-  # applied by building the matrix itself.
+  # The run the dump starts publishes everything, manual runs honor the
+  # selection. The matrix context is not available in a job level if, so the
+  # selection is applied by building the matrix itself.
   select:
     runs-on: ubuntu-latest
     outputs:
