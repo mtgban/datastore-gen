@@ -960,9 +960,6 @@ func countDatastore(data []byte) (baseline.Counts, error) {
 									ID string `json:"id"`
 								} `json:"value"`
 							} `json:"set"`
-							ExternalLinks struct {
-								TcgPlayerID int `json:"tcgPlayerId"`
-							} `json:"externalLinks"`
 							Identifiers map[string]any `json:"identifiers"`
 						} `json:"items"`
 					} `json:"cards"`
@@ -985,7 +982,7 @@ func countDatastore(data []byte) (baseline.Counts, error) {
 		out.Sealed = baseline.CountSealed(blade.Sealed.Items)
 		for _, card := range blade.Cards.Items {
 			out.BySet[card.Set.Value.ID]++
-			product := baseline.TCGplayerID(card.Identifiers, card.ExternalLinks.TcgPlayerID)
+			product := baseline.TCGplayerID(card.Identifiers)
 			if card.ID != "" || product != 0 {
 				out.Where[baseline.Identity(card.ID, product, "")] = card.Set.Value.ID
 			}

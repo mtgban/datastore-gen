@@ -1,11 +1,9 @@
 package main
 
 import (
-	"maps"
 	"strings"
 	"testing"
 
-	"github.com/mtgban/datastore-gen/internal/baseline"
 	"github.com/mtgban/datastore-gen/internal/validate"
 )
 
@@ -66,31 +64,17 @@ func TestCountLeavesOutWhatOnlyTheSealedIDsList(t *testing.T) {
 	}
 }
 
-// TestCountReadsEveryShape pins that the baseline count, which reads the
-// file published last night, counts it the same in the older shape, in both
-// and in the new one.
-func TestCountReadsEveryShape(t *testing.T) {
-	const links = `"externalLinks":{"tcgPlayerId":100}`
-	const ids = `"identifiers":{"tcgplayerProductId":"100"}`
-	var want baseline.Counts
-	for i, held := range []string{links, links + "," + ids, ids} {
-		data := []byte(`{"meta":{"date":"2026-11-27","version":"1"},"data":{"pageProps":{"page":{"blades":[{"type":"riftboundCardGallery",` +
-			`"cards":{"items":[{"id":"unl-001-219","set":{"value":{"id":"UNL"}},` + held + `}]},` +
-			`"sealed":{"items":[{"id":"unl-900",` + strings.Replace(held, "100", "900", 1) + `}]}}]}}}}`)
-		got, err := countDatastore(data)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got.Cards != 1 || got.Sealed != 1 || got.BySet["UNL"] != 1 || len(got.Where) != 1 {
-			t.Errorf("shape %d: counts %+v", i, got)
-		}
-		if i == 0 {
-			want = got
-		} else if !maps.Equal(got.Where, want.Where) || !maps.Equal(got.BySet, want.BySet) {
-			t.Errorf("shape %d: counts %+v, want %+v", i, got, want)
-		}
+// TestCountReadsIdentifiers pins that the baseline count places a card by
+// the TCGplayer product its identifiers name.
+func TestCountReadsIdentifiers(t *testing.T) {
+	data := []byte(`{"meta":{"date":"2026-11-27","version":"1"},"data":{"pageProps":{"page":{"blades":[{"type":"riftboundCardGallery",` +
+		`"cards":{"items":[{"id":"unl-001-219","set":{"value":{"id":"UNL"}},"identifiers":{"tcgplayerProductId":"100"}}]},` +
+		`"sealed":{"items":[{"id":"unl-900","identifiers":{"tcgplayerProductId":"900"}}]}}]}}}}`)
+	got, err := countDatastore(data)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if _, found := want.Where["tcg:100:"]; !found {
-		t.Errorf("identity %v, want the card's product", want.Where)
+	if got.Cards != 1 || got.Sealed != 1 || got.BySet["UNL"] != 1 || len(got.Where) != 1 || got.Where["tcg:100:"] != "UNL" {
+		t.Errorf("counts %+v, want the card placed by its product", got)
 	}
 }
