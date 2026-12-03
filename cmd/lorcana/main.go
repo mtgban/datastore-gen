@@ -1,5 +1,5 @@
 // Command lorcana-datastore builds the Lorcana datastore file consumed by
-// go-mtgban's mtgmatcher/lorcana loader: it takes the LorcanaJSON allCards
+// go-mtgban's matcher/lorcana loader: it takes the LorcanaJSON allCards
 // payload and merges in what our TCGplayer catalog dump for category 71
 // knows and it does not.
 //
@@ -27,7 +27,7 @@
 // foil-only got no nonfoil uuid, so every nonfoil listing of it resolved to
 // nothing while the shop sold it. Upstream keeps naming the foils, because
 // its sub-types ("Silver", "Tempest", "RainbowPillars") are what
-// mtgmatcher/lorcana's selectFinish resolves storefront wording against and
+// matcher/lorcana's selectFinish resolves storefront wording against and
 // TCGplayer, knowing only Normal, Holofoil and Cold Foil, can reproduce
 // none of them.
 //
@@ -61,7 +61,7 @@
 // Card identity is left entirely to LorcanaJSON. Its integer card ids are
 // the matcher's uuids and are quoted directly in chart URLs, and its foil
 // sub-type names ("Silver", "RainbowPillars", …) are what
-// mtgmatcher/lorcana's selectFinish resolves storefront wording against;
+// matcher/lorcana's selectFinish resolves storefront wording against;
 // TCGplayer knows only Normal/Holofoil/Cold Foil and can reproduce neither.
 //
 // The output is the LorcanaJSON payload itself with the extra data merged
@@ -1623,7 +1623,7 @@ func main() {
 	// Re-read the encoded output and verify it structurally before
 	// publishing anything: an upstream format change or a truncated
 	// download must fail here, not in every consumer. The types mirror
-	// what go-mtgban's mtgmatcher/lorcana reads, duplicated so this
+	// what go-mtgban's matcher/lorcana reads, duplicated so this
 	// repository depends on nothing.
 	wantFinishes := map[int][]string{}
 	for id := range cardProducts {

@@ -1,7 +1,7 @@
 # cmd/lorcana
 
 Builds the Lorcana datastore file consumed by
-[go-mtgban](https://github.com/mtgban/go-mtgban)'s `mtgmatcher/lorcana`
+[go-mtgban](https://github.com/mtgban/go-mtgban)'s `matcher/lorcana`
 loader. See the [repository README](../../README.md) for how the builders
 are run and published.
 

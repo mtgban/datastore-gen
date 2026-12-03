@@ -1,5 +1,5 @@
 // Command pokemon builds the Pokemon datastore file consumed by go-mtgban's
-// mtgmatcher loader, from the TCGplayer catalog dump for category 3, with
+// matcher loader, from the TCGplayer catalog dump for category 3, with
 // annotation from the tcgdex GraphQL API.
 //
 // Identity is the catalog's, one entry per product and sku printing:

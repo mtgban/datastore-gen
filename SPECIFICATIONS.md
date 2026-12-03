@@ -59,7 +59,7 @@ down instead of minting). The README carries the counts.
 
 One envelope per file: `meta` says when the file was built and which
 schema it is, `data` holds the document. The shape is MTGJSON's own idiom
-(`mtgmatcher/magic`'s `AllPrintings{Meta, Data}`), spelled once in
+(`matcher/magic`'s `AllPrintings{Meta, Data}`), spelled once in
 `emit.Envelope` for all eight builders.
 
 ```json
@@ -289,7 +289,7 @@ own fields (`id`, `name`, `publicCode`, `set.value.{id,label}`,
 `rarity.value.id`, `cardImage.url`) and gains `setCode`, `number`, `image`,
 `identifiers.tcgplayerProductId` and `printings` (`{finish, id}`, one per
 finish the catalog prices), the names every game shares and the ones
-`mtgmatcher/riftbound` reads. A gallery card naming no product, because
+`matcher/riftbound` reads. A gallery card naming no product, because
 the catalog sells none or prices the one it has in nothing yet, carries no
 `tcgplayerProductId` and one printing per finish the catalog knows. A catalog
 product the gallery has no row for is adopted as a printing with the same
@@ -746,7 +746,7 @@ the flag, so a parent from before `-sealed-ids` builds as it always did.
 
 ## 8. The consumer's contract
 
-go-mtgban loads each file through `mtgmatcher/<game>` and locates it by
+go-mtgban loads each file through `matcher/<game>` and locates it by
 environment variable: `FLESHANDBLOOD_PATH`, `GUNDAM_PATH`, `LORCANA_PATH`,
 `ONEPIECE_PATH`, `PALWORLD_PATH`, `POKEMON_PATH`, `RIFTBOUND_PATH`,
 `YUGIOH_PATH`, absolute paths. All eight loaders read §2's envelope and,

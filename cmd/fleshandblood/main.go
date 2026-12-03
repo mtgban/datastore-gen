@@ -1,5 +1,5 @@
 // Command fleshandblood builds the Flesh and Blood datastore file consumed
-// by go-mtgban's mtgmatcher loader, from the TCGplayer catalog dump for
+// by go-mtgban's matcher loader, from the TCGplayer catalog dump for
 // category 62 and the-fab-cube's community card dataset.
 //
 // Identity is the catalog's, one entry per product and sku printing: the

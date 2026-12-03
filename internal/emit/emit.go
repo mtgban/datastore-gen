@@ -286,7 +286,7 @@ type envelope struct {
 
 // Envelope wraps a datastore's payload in the {"meta":...,"data":...} shape
 // every builder now publishes, MTGJSON's own idiom for the same purpose
-// (mtgmatcher/magic's AllPrintings). date is the build date, from Today.
+// (matcher/magic's AllPrintings). date is the build date, from Today.
 //
 // meta says when the document was built and which schema it is, and nothing
 // else. The game stays inside data, where the document has always named it
