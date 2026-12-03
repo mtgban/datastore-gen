@@ -1,5 +1,5 @@
 // Command riftbound-datastore builds the Riftbound datastore file consumed
-// by go-mtgban's mtgmatcher/riftbound loader: it downloads the official
+// by go-mtgban's matcher/riftbound loader: it downloads the official
 // card-gallery payload (resolving the current site build id), stamps every
 // printing with the TCGplayer product id resolving to it, and appends the
 // printings TCGplayer carries but the gallery does not, the promotional
@@ -20,7 +20,7 @@
 // printing's is.
 //
 // The output is the gallery payload itself with the extra data merged into
-// the gallery blade, so mtgmatcher/riftbound loads it unchanged — and it is
+// the gallery blade, so matcher/riftbound loads it unchanged — and it is
 // re-read and structurally verified before being written, so a broken
 // upstream payload can never be published.
 //
@@ -1505,7 +1505,7 @@ func main() {
 	// Re-read the encoded output and verify it structurally before
 	// publishing anything: an upstream page redesign or a truncated
 	// download must fail here, not in every consumer. The types mirror
-	// what go-mtgban's mtgmatcher/riftbound reads, duplicated so this
+	// what go-mtgban's matcher/riftbound reads, duplicated so this
 	// repository depends on nothing.
 	wantFinishes := map[int][]string{}
 	for id := range cardProducts {

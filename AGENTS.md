@@ -128,10 +128,8 @@ carried nine advisories the pinned go1.26.11 did not. `gofmt` is called by
 the toolchain's path because the one on `PATH` is the installed Go's, not
 `GOTOOLCHAIN`'s.
 
-Unit tests live in `internal/*` and in the builders that
-have them (`cmd/pokemon`, `cmd/fleshandblood`, `cmd/lorcana`,
-`cmd/riftbound`, `cmd/onepiece`, `cmd/yugioh`); most builder behaviour is
-verified by building, below.
+Unit tests live in `internal/*` and in every builder but `cmd/palworld`;
+most builder behaviour is verified by building, below.
 
 Every builder also has `TestBuild` (`internal/buildtest`): it builds the
 binary, runs it offline on a fixture cut from real inputs under

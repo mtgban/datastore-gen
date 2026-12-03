@@ -1,5 +1,5 @@
 // Command onepiece builds the One Piece datastore file consumed by
-// go-mtgban's mtgmatcher/onepiece loader, from the TCGplayer catalog dump
+// go-mtgban's matcher/onepiece loader, from the TCGplayer catalog dump
 // for category 68 and the punk-records mirror of Bandai's official card
 // list.
 //

@@ -1,5 +1,5 @@
 // Command yugioh builds the Yu-Gi-Oh datastore file consumed by
-// go-mtgban's mtgmatcher/yugioh loader, from the TCGplayer catalog dump
+// go-mtgban's matcher/yugioh loader, from the TCGplayer catalog dump
 // for category 2, with set release dates enriched from YGOPRODeck's
 // cardsets listing.
 //
