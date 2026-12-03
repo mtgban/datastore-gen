@@ -2,10 +2,8 @@ package baseline
 
 import (
 	"errors"
-	"maps"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
@@ -183,8 +181,8 @@ func envelope(payload string) []byte {
 // build without it must not read as one that lost those products.
 func TestCountLeavesOutWhatOnlyTheSealedIDsList(t *testing.T) {
 	got, err := Count(envelope(`{"cards":[{"setCode":"A"}],"sealed":[{},` +
-		`{"externalLinks":{"tcgPlayerId":9},"identifiers":{"tcgplayerProductId":"9","mcmId":"1"}},` +
-		`{"externalLinks":{},"identifiers":{"mcmId":"2"}}]}`))
+		`{"identifiers":{"tcgplayerProductId":"9","mcmId":"1"}},` +
+		`{"identifiers":{"mcmId":"2"}}]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,33 +191,15 @@ func TestCountLeavesOutWhatOnlyTheSealedIDsList(t *testing.T) {
 	}
 }
 
-// TestCountReadsEveryShape pins that a file published with links only,
-// with both and with identifiers only counts the same.
-func TestCountReadsEveryShape(t *testing.T) {
-	doc := func(card, sealed string) string {
-		return `{"cards":[{"id":"a","setCode":"A","finish":"Normal"` + card + `},{"id":"b","setCode":"A","finish":"Foil"}],"sealed":[` +
-			sealed + `,{"identifiers":{"mcmId":"2"}},{}]}`
+// TestCountReadsIdentifiers pins that a card is placed by the TCGplayer
+// product its identifiers name, or by its own id where it names none.
+func TestCountReadsIdentifiers(t *testing.T) {
+	got, err := Count(envelope(`{"cards":[{"id":"a","setCode":"A","finish":"Normal","identifiers":{"tcgplayerProductId":"9"}},` +
+		`{"id":"b","setCode":"A","finish":"Foil"}],"sealed":[{"identifiers":{"tcgplayerProductId":"5"}},{"identifiers":{"mcmId":"2"}},{}]}`))
+	if err != nil {
+		t.Fatal(err)
 	}
-	shapes := map[string]string{
-		"links only": doc(`,"externalLinks":{"tcgPlayerId":9}`, `{"externalLinks":{"tcgPlayerId":5}}`),
-		"both": doc(`,"externalLinks":{"tcgPlayerId":9},"identifiers":{"tcgplayerProductId":"9"}`,
-			`{"externalLinks":{"tcgPlayerId":5},"identifiers":{"tcgplayerProductId":"5"}}`),
-		"identifiers only": doc(`,"identifiers":{"tcgplayerProductId":"9"}`, `{"identifiers":{"tcgplayerProductId":"5"}}`),
-	}
-	var first Counts
-	var firstName string
-	for _, name := range slices.Sorted(maps.Keys(shapes)) {
-		got, err := Count(envelope(shapes[name]))
-		if err != nil {
-			t.Fatal(name, err)
-		}
-		if got.Cards != 2 || got.Sealed != 2 || got.Where["tcg:9:Normal"] != "A" || got.Where["id:b"] != "A" {
-			t.Errorf("%s: %+v", name, got)
-		}
-		if firstName == "" {
-			first, firstName = got, name
-		} else if got.Cards != first.Cards || got.Sealed != first.Sealed || !maps.Equal(got.Where, first.Where) || !maps.Equal(got.BySet, first.BySet) {
-			t.Errorf("%s counts %+v, %s counts %+v", name, got, firstName, first)
-		}
+	if got.Cards != 2 || got.Sealed != 2 || got.Where["tcg:9:Normal"] != "A" || got.Where["id:b"] != "A" {
+		t.Errorf("%+v", got)
 	}
 }
