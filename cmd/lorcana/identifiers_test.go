@@ -21,7 +21,9 @@ func TestIdentifyPublishesWhatTheLinksHold(t *testing.T) {
 		"identifiers": map[string]any{"tcgplayerProductId": "9"}}
 	none := map[string]any{"id": float64(3)}
 	minted := map[string]any{"id": "tcg-5", "externalLinks": map[string]any{"tcgPlayerId": 5, "cardmarketId": 6}}
-	identify([]any{full, bare, none, minted})
+	if crowded := identify([]any{full, bare, none, minted}); len(crowded) != 0 {
+		t.Errorf("crowded %v, want none", crowded)
+	}
 
 	want := map[string]string{
 		"tcgplayerProductId": "100", "mcmId": "200", "cardtraderId": "300",
@@ -63,6 +65,17 @@ func TestClaimExtraTakesOneAndLeavesTheRestToMint(t *testing.T) {
 	identify([]any{item})
 	if got, _ := item["identifiers"].(map[string]string); got["tcgplayerAlternativeProductId"] != "11" {
 		t.Errorf("identifiers %v, want the one extra", item["identifiers"])
+	}
+}
+
+func TestIdentifyReportsACardListingTwoIds(t *testing.T) {
+	one := map[string]any{"id": float64(1), "externalLinks": map[string]any{"tcgPlayerExtraIds": []int{11}}}
+	two := map[string]any{"id": float64(2), "externalLinks": map[string]any{"tcgPlayerExtraIds": []int{21, 22}}}
+	if crowded := identify([]any{one, two}); !slices.Equal(crowded, []string{"2"}) {
+		t.Errorf("crowded %v, want [2]", crowded)
+	}
+	if got, _ := two["identifiers"].(map[string]string); got["tcgplayerAlternativeProductId"] != "21" {
+		t.Errorf("identifiers %v, want the first extra", two["identifiers"])
 	}
 }
 
