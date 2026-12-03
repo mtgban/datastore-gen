@@ -1515,7 +1515,9 @@ func main() {
 	}
 	log.Printf("sets: %d cards filed under the group TCGplayer sells them in rather than upstream's set", refiled)
 
-	identify(items)
+	if err := build.CheckCrowded(identify(items)); err != nil {
+		log.Fatalln("identifiers:", err)
+	}
 	doc["cards"] = items
 
 	// Sealed products: everything the catalog files outside the singles
@@ -1674,21 +1676,26 @@ func createdSealed(sealed []*emit.Sealed, ids *sealedids.IDs, sets map[string]an
 }
 
 // identify sets each card's identifiers from the links it ends with, drops
-// any upstream sent, and drops the links, which are not published.
-func identify(items []any) {
+// any upstream sent, and drops the links, which are not published. It
+// returns the cards whose links list more than one id of a kind.
+func identify(items []any) (crowded []string) {
 	for _, raw := range items {
 		item, ok := raw.(map[string]any)
 		if !ok {
 			continue
 		}
 		links, _ := item["externalLinks"].(map[string]any)
-		ids, _ := emit.IdentifiersOf(links)
+		ids, many := emit.IdentifiersOf(links)
+		if many {
+			crowded = append(crowded, fmt.Sprint(item["id"]))
+		}
 		delete(item, "identifiers")
 		if len(ids) > 0 {
 			item["identifiers"] = ids
 		}
 		delete(item, "externalLinks")
 	}
+	return crowded
 }
 
 type counts struct {
