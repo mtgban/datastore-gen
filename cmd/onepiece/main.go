@@ -1637,6 +1637,21 @@ func isPromoGroup(group tcgplayer.Group) bool {
 	return len(fields) > 1 && fields[len(fields)-1] == "PRE"
 }
 
+// cutCodeHead drops the set code the catalog opens a group's name with
+// ("OP01: Romance Dawn"), where it is the code of a set this build holds.
+func cutCodeHead(name string, sets map[string]*emit.Set) string {
+	head, rest, coded := strings.Cut(name, ": ")
+	if !coded || rest == "" {
+		return name
+	}
+	for code := range sets {
+		if packKey(code) == packKey(head) {
+			return rest
+		}
+	}
+	return name
+}
+
 func main() {
 	punkCards := flag.String("punk-cards", punkCardsURL, "punk-records cards_by_id file, path or URL")
 	punkPacks := flag.String("punk-packs", punkPacksURL, "punk-records packs file, path or URL")
@@ -2120,6 +2135,9 @@ func main() {
 	// Emit. Sets are the catalog groups that hold anything; ids embed the
 	// product id so they survive any upstream renumbering.
 	sets, tally := build.Sets(&catalog, codes, isPromoGroup)
+	for _, set := range sets {
+		set.Name = cutCodeHead(set.Name, sets)
+	}
 	for _, set := range sets {
 		if name := set.Name; name != "" {
 			setNameHeads = append(setNameHeads, strings.ToLower(name))
