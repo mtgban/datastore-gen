@@ -1620,7 +1620,8 @@ func groupKey(group tcgplayer.Group) string {
 // itself, and the pre-release sets, which hand out stamped copies ahead of
 // a release. Matching the name rather than the code keeps the Premium
 // Booster sets out, whose codes begin "PRB" but which are an ordinary
-// product.
+// product. A pre-release group the catalog names "Release Event Cards",
+// like the event groups below, is told by the PRE its abbreviation ends in.
 //
 // The event distributions this leaves untyped - the Release Event and
 // Anniversary Tournament cards, 21 groups over 1,600 printings - hand their
@@ -1629,7 +1630,11 @@ func groupKey(group tcgplayer.Group) string {
 // not a port, and it is not made here.
 func isPromoGroup(group tcgplayer.Group) bool {
 	lower := strings.ToLower(group.Name)
-	return strings.Contains(lower, "promotion cards") || strings.Contains(lower, "pre-release")
+	if strings.Contains(lower, "promotion cards") || strings.Contains(lower, "pre-release") {
+		return true
+	}
+	fields := strings.Fields(group.Abbreviation)
+	return len(fields) > 1 && fields[len(fields)-1] == "PRE"
 }
 
 func main() {
