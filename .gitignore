@@ -22,6 +22,7 @@
 !/cmd/
 !/internal/
 !/docs/
+!/scripts/
 !/.gitignore
 !/.revive.toml
 !/LICENSE
