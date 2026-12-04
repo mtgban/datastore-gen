@@ -1032,7 +1032,7 @@ var handCarriedPrintings = []handCarried{
 	{"OP01-028", "", "", "Pre-Errata", "", 768147, 409168},
 	{"OP01-030", "", "", "Pre-Errata", "", 768149, 409169},
 	{"OP01-040", "Parallel", "", "Pre-Errata", "", 768200, 319051},
-	{"OP01-041", "", "PRB-01", "Reprint", "", 799198, 310610},
+	{"OP01-041", "", "PRB01", "Reprint", "", 799198, 310610},
 	{"OP01-047", "", "", "Alpha Pre-Errata", "", 755417, 277454},
 	{"OP01-047", "", "", "Beta Pre-Errata", "", 0, 277455},
 	{"OP01-047", "Parallel", "", "Alpha Pre-Errata", "", 755418, 277403},
@@ -1062,7 +1062,7 @@ var handCarriedPrintings = []handCarried{
 	{"OP03-047", "", "", "Pre-Errata", "", 898777, 272148},
 	{"OP03-054", "", "", "Pre-Errata", "", 0, 272147},
 	{"OP05-032", "", "", "Pre-Errata", "", 0, 272131},
-	{"OP06-023", "", "PRB-01", "Reprint", "", 799353, 310301},
+	{"OP06-023", "", "PRB01", "Reprint", "", 799353, 310301},
 	{"OP13-077", "", "", "Pre-Errata", "", 0, 354998},
 	{"OP13-119", "Wanted Poster", "", "Pre-Errata", "", 857345, 354999},
 	{"ST03-009", "", "", "Alpha Pre-Errata", "", 0, 320712},
@@ -1231,7 +1231,7 @@ func carryHandPrinted(rows []handCarried, cards []*emit.Card, sets map[string]*e
 			setCode = printing.set
 		}
 		// A reissue's set is spelled only by the catalog's own group, so
-		// where the catalog holds no OP-RP or PRB-01 the rows sold there
+		// where the catalog holds no OP-RP or PRB01 the rows sold there
 		// wait for it: one shelf missing never stops the game.
 		if sets[setCode] == nil {
 			log.Printf("hand-carried: %s %q is sold in %s, which the catalog does not hold; set aside",
