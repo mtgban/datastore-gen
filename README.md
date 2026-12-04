@@ -289,10 +289,13 @@ each datastore at `b2://mtgban-datastore/<game>/tcgplayer-catalog.json.xz`.
 
 ## Publishing
 
-The `publish` workflow runs when go-tcgplayer's catalog dump finishes a
-full night, which starts it through `workflow_dispatch`, and on demand for
-one game or all of them. It downloads the dump from
-B2, builds the datastore, compresses it, and uploads it to
+The `publish` workflow runs when `mtgban/non-mtg-sealed`'s `sync` finishes,
+which go-tcgplayer's catalog dump starts after a full night, so it reads that
+night's catalog and sealed ids; sync starts it through `workflow_dispatch`.
+Sync's own daily run at 16:17 UTC starts it again, and when go-tcgplayer has
+no token to start sync, the dump starts it directly. It also runs on demand
+for one game or all of them. It downloads the dump
+from B2, builds the datastore, compresses it, and uploads it to
 `b2://mtgban-datastore/<game>/<game>.json.xz`. Consumers decompress by
 suffix, so the extension matters. It needs the secrets
 `B2_APPLICATION_KEY_ID_DATASTORE` and `B2_APPLICATION_KEY_DATASTORE`, an

@@ -354,8 +354,10 @@ downloaded from the bucket. `.env` is gitignored.
 
 ## Publishing
 
-`publish.yml` runs daily (`37 12 * * *` UTC) and on demand for one game or
-all, the games running side by side: each downloads the catalog and the game's upstream
+`publish.yml` runs when non-mtg-sealed's `sync` finishes for every game
+(go-tcgplayer's catalog dump starts sync after a full night, and sync also
+runs daily at 16:17 UTC), when the dump starts it directly for want of a sync
+token, and on demand for one game or all, the games running side by side: each downloads the catalog and the game's upstream
 caches from `b2://mtgban-datastore/<game>/`, builds with `-against` the
 previous baseline and `-baseline-fit`, runs `TestPublishedVocabulary` on
 the built file, and uploads `<game>/<game>.json.xz`; the build becomes
@@ -368,7 +370,8 @@ game at the commit and its parent on one catalog and tags the commit
 The run's last step asks `<game>.mtgban.com` to reload what it uploaded, for
 every game in the repository variable `RELOAD_GAMES`. A published change is
 therefore live on the site at once, and it is read by the go-mtgban the site
-was released with, not by go-mtgban master.
+was released with, not by go-mtgban master. `publish` must never start
+`sync`, or the two would start each other in a loop.
 
 Publishing is not the end of a change: go-mtgban's tests and hook read the
 datastores from datastore-gen's `output/` directory on the developer's
