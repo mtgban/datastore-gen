@@ -2,7 +2,7 @@ module github.com/mtgban/datastore-gen
 
 go 1.26.0
 
-toolchain go1.26.11
+toolchain go1.26.12
 
 require (
 	github.com/mtgban/go-cardmarket v0.5.0
