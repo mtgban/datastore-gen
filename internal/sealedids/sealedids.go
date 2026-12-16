@@ -20,15 +20,16 @@ import (
 // product without one is a product TCGplayer does not sell.
 const TCGplayer = "tcgplayerProductId"
 
-// storeNames are the store ids a product may carry beside it.
-var storeNames = []string{"mcmId", "cardtraderId", "csiId", "scgId", "miniaturemarketId"}
-
-// names are the identifiers a product may carry.
-var names = append([]string{TCGplayer}, storeNames...)
-
-// IsStore is whether name is one of the store ids a product may carry.
+// IsStore is whether name is a store id's, which is any name but
+// TCGplayer's: non-mtg-sealed decides which stores there are, and refuses a
+// name that is not one of them before it publishes.
 func IsStore(name string) bool {
-	return slices.Contains(storeNames, name)
+	return name != TCGplayer && usable(name)
+}
+
+// usable is whether s is neither empty nor padded with space.
+func usable(s string) bool {
+	return s != "" && strings.TrimSpace(s) == s
 }
 
 // IDs are a game's sealed products as mtgban/non-mtg-sealed lists them.
@@ -41,7 +42,7 @@ type IDs struct {
 	// its sealed products on one goroutine, so it takes no lock.
 	asked map[int]bool
 	// products and unsold count what the file lists; dropped names each id
-	// left out, as set "product" name.
+	// left out, as set "product" "name".
 	products, unsold int
 	dropped          []string
 }
@@ -86,7 +87,7 @@ func Read(path string) (*IDs, error) {
 				return nil, fmt.Errorf("%s: %w", where, err)
 			}
 			for _, key := range dropped {
-				ids.dropped = append(ids.dropped, fmt.Sprintf("%s %q %s", code, name, key))
+				ids.dropped = append(ids.dropped, fmt.Sprintf("%s %q %q", code, name, key))
 			}
 			ids.products++
 			tcg, sold := fields[TCGplayer]
@@ -179,21 +180,17 @@ func object(dec *json.Decoder, what string, value func(key string) error) error 
 	return nil
 }
 
-// stringsOf checks one product's identifiers. A known name with a value
-// other than a string refuses the file; an unknown name, or a store id
-// empty or padded with space, is dropped and named in dropped.
+// stringsOf checks one product's identifiers. A value other than a string
+// refuses the file; a store id whose name or value is empty or padded with
+// space is dropped and named in dropped.
 func stringsOf(raw map[string]any) (fields map[string]string, dropped []string, err error) {
 	fields = make(map[string]string, len(raw))
 	for _, key := range slices.Sorted(maps.Keys(raw)) {
-		if !slices.Contains(names, key) {
-			dropped = append(dropped, key)
-			continue
-		}
 		value, ok := raw[key].(string)
 		if !ok {
 			return nil, nil, fmt.Errorf("%s is %v, not a string", key, raw[key])
 		}
-		if key != TCGplayer && (value == "" || strings.TrimSpace(value) != value) {
+		if key != TCGplayer && (!IsStore(key) || !usable(value)) {
 			dropped = append(dropped, key)
 			continue
 		}
@@ -255,8 +252,8 @@ func (ids *IDs) Listed() (products, unsold int) {
 	return ids.products, ids.unsold
 }
 
-// Dropped names each identifier the file gave that Read left out, an
-// unknown name or a store id empty or padded, as set "product" name.
+// Dropped names each store id the file gave that Read left out, its name or
+// value empty or padded, as set "product" "name".
 func (ids *IDs) Dropped() []string {
 	if ids == nil {
 		return nil

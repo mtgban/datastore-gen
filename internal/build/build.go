@@ -121,7 +121,7 @@ func (b *Build) SealedIDs() *sealedids.IDs {
 		products, unsold := ids.Listed()
 		log.Printf("sealed ids: read %d products, %d of them not sold by TCGplayer", products, unsold)
 		if dropped := ids.Dropped(); len(dropped) > 0 {
-			log.Printf("sealed ids: %d identifiers dropped, an unknown name or a store id empty or padded: %s",
+			log.Printf("sealed ids: %d store ids dropped, the name or the id empty or padded: %s",
 				len(dropped), Capped(dropped))
 		}
 	}

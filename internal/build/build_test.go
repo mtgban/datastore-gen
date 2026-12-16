@@ -377,13 +377,13 @@ func TestSealedIDs(t *testing.T) {
 		t.Errorf("no flag: SealedIDs() = %v and logged %q, want nil and nothing", ids, got)
 	}
 
-	body := `{"AB": {"Box": {"tcgplayerProductId": "5", "mcmId": " 7", "ebayId": "8"}}}`
+	body := `{"AB": {"Box": {"tcgplayerProductId": "5", "mcmId": " 7", "csiId": ""}}}`
 	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	got = logged(t, func() { ids = (&Build{SealedIDsPath: path}).SealedIDs() })
 	want := "sealed ids: read 1 products, 0 of them not sold by TCGplayer\n" +
-		`sealed ids: 2 identifiers dropped, an unknown name or a store id empty or padded: AB "Box" ebayId, AB "Box" mcmId` + "\n"
+		`sealed ids: 2 store ids dropped, the name or the id empty or padded: AB "Box" "csiId", AB "Box" "mcmId"` + "\n"
 	if ids == nil || got != want {
 		t.Errorf("logged %q, want %q", got, want)
 	}

@@ -120,6 +120,7 @@ func TestReadRejects(t *testing.T) {
 	for name, body := range map[string]string{
 		"truncated":        `{"ROF": {"Box": {"mcmId": "7"}`,
 		"number value":     `{"ROF": {"Box": {"mcmId": 7}}}`,
+		"later store":      `{"ROF": {"Box": {"aStoreAddedLaterId": 7}}}`,
 		"array value":      `{"ROF": {"Box": {"mcmId": ["7"]}}}`,
 		"non-decimal tcg":  `{"ROF": {"Box": {"tcgplayerProductId": "abc"}}}`,
 		"zero tcg":         `{"ROF": {"Box": {"tcgplayerProductId": "0"}}}`,
@@ -190,12 +191,12 @@ func TestIdentifiersFresh(t *testing.T) {
 }
 
 func TestIsStore(t *testing.T) {
-	for _, name := range []string{"mcmId", "cardtraderId", "csiId", "scgId", "miniaturemarketId"} {
+	for _, name := range []string{"mcmId", "gamenerdzId", "aStoreAddedLaterId"} {
 		if !IsStore(name) {
 			t.Errorf("IsStore(%q) = false", name)
 		}
 	}
-	for _, name := range []string{TCGplayer, "bogus", ""} {
+	for _, name := range []string{TCGplayer, "", " mcmId"} {
 		if IsStore(name) {
 			t.Errorf("IsStore(%q) = true", name)
 		}
@@ -217,22 +218,23 @@ func TestReadNamesTheRepeatedKey(t *testing.T) {
 	}
 }
 
-// TestReadDropsWhatItCannotUse pins that an unknown identifier name, and a
-// store id empty or padded, cost that one id and not the file.
+// TestReadDropsWhatItCannotUse pins that a store id empty or padded, in its
+// name or its value, costs that one id and not the file, and that any other
+// name is kept.
 func TestReadDropsWhatItCannotUse(t *testing.T) {
 	ids := mustRead(t, `{"ROF": {
-	  "Box": {"tcgplayerProductId": "5", "mcmId": " 12 ", "csiId": "", "ebayId": "2", "scgId": "0012"},
-	  "Case": {"ebayId": 3},
+	  "Box": {"tcgplayerProductId": "5", "mcmId": " 12 ", "csiId": "", " ebayId": "2", "aStoreAddedLaterId": "3", "scgId": "0012"},
+	  "Case": {"": "3"},
 	  "Tin": {"cardtraderId": "9\t", "csiId": "4"}
 	}}`)
-	if got, want := ids.Identifiers(5), map[string]string{"tcgplayerProductId": "5", "scgId": "0012"}; !maps.Equal(got, want) {
+	if got, want := ids.Identifiers(5), map[string]string{"tcgplayerProductId": "5", "aStoreAddedLaterId": "3", "scgId": "0012"}; !maps.Equal(got, want) {
 		t.Errorf("Identifiers(5) = %v, want %v", got, want)
 	}
 	created := ids.Created()
 	if len(created) != 1 || created[0].Name != "Tin" || !maps.Equal(created[0].Identifiers, map[string]string{"csiId": "4"}) {
 		t.Errorf("Created() = %+v, want Tin alone with its csiId", created)
 	}
-	want := []string{`ROF "Box" csiId`, `ROF "Box" ebayId`, `ROF "Box" mcmId`, `ROF "Case" ebayId`, `ROF "Tin" cardtraderId`}
+	want := []string{`ROF "Box" " ebayId"`, `ROF "Box" "csiId"`, `ROF "Box" "mcmId"`, `ROF "Case" ""`, `ROF "Tin" "cardtraderId"`}
 	if got := ids.Dropped(); !slices.Equal(got, want) {
 		t.Errorf("Dropped() = %v, want %v", got, want)
 	}
