@@ -232,9 +232,9 @@ in 2026-09 found 128 of 130 names such a filter flags are real product.
 A sealed entry's `identifiers` is an object of strings under go-mtgban's
 identifier names: a TCGplayer product's entry always holds its
 `tcgplayerProductId` (the product id as a decimal string), with or without
-`-sealed-ids` (§5), and given the file whichever of `mcmId`, `cardtraderId`,
-`csiId`, `scgId` and `miniaturemarketId` it lists for it. Without the flag,
-or with a file the build cannot read, an entry holds its product id alone.
+`-sealed-ids` (§5), and given the file whichever store ids (`mcmId`,
+`csiId`, ...) it lists for it. Without the flag, or with a file the build
+cannot read, an entry holds its product id alone.
 
 The file also lists products TCGplayer does not sell, with no
 `tcgplayerProductId`. Each becomes a sealed entry of its own, after the
@@ -488,13 +488,13 @@ product's identifiers, every value a string. The ids are decided and
 reviewed there, and nothing here edits them. A build never waits on it.
 Without the flag the build publishes what it did before, and logs
 nothing of it; with a file it cannot read (bad JSON, `null` in place of
-an object, a key given twice at any level, an empty set code or name, a
-known identifier whose value is not a string, a product with no
-identifiers, a `tcgplayerProductId` that is not a positive decimal or is
-listed twice) it logs `sealed ids: ...; building without store ids` and
-publishes as though it had none. An identifier under an unknown name, or
-a store id empty or with space at either end, is dropped alone and
-counted in one line; leading zeros are kept. A file it reads logs
+an object, a key given twice at any level, an empty set code or name, an
+identifier whose value is not a string, a product with no identifiers, a
+`tcgplayerProductId` that is not a positive decimal or is listed twice) it
+logs `sealed ids: ...; building without store ids` and publishes as though
+it had none. A store id is published under whatever name the file gives
+it. One whose name or value is empty or has space at either end is dropped
+alone and counted in one line; leading zeros are kept. A file it reads logs
 `sealed ids: read N products, M of them not sold by TCGplayer`.
 
 | game | category | upstream | upstream flags | what upstream adds |

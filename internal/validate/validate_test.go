@@ -118,9 +118,9 @@ func TestSealedTheListAloneSells(t *testing.T) {
 		{"only a tcgplayer id", `,"identifiers":{"tcgplayerProductId":"900"}`, ""},
 		{"a tcgplayer id beside a store id", `,"identifiers":{"tcgplayerProductId":"900","mcmId":"1"}`, ""},
 		{"an id that is no string", `,"identifiers":{"mcmId":731234}`, "cannot unmarshal"},
-		{"an unknown name alone", `,"identifiers":{"bogus":"x"}`, "missing identity"},
+		{"a later store's id", `,"identifiers":{"aStoreAddedLaterId":"x"}`, ""},
+		{"an id under no name", `,"identifiers":{"":"x"}`, "missing identity"},
 		{"an empty store id alone", `,"identifiers":{"mcmId":""}`, "missing identity"},
-		{"an unknown name beside a store id", `,"identifiers":{"bogus":"x","csiId":"3"}`, ""},
 	} {
 		counts, err := Datastore(created(test.extra), want, rules)
 		switch {

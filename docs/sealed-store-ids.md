@@ -36,26 +36,24 @@ a string (`internal/sealedids`):
 }
 ```
 
-The names an identifier may have are go-mtgban's: `tcgplayerProductId`,
-and the store ids `mcmId` (Cardmarket), `cardtraderId`, `csiId`
-(CoolStuffInc), `scgId` (Star City Games) and `miniaturemarketId`. A
-product with a `tcgplayerProductId` is one TCGplayer sells; one without is
-a product only this list knows.
+The names are go-mtgban's: `tcgplayerProductId`, and a store id for any
+other, such as `mcmId` (Cardmarket) or `csiId` (CoolStuffInc). Which stores
+there are is non-mtg-sealed's to say: its `internal/idfile` lists them and
+refuses any other name before it publishes, so a store added there needs no
+change here. A product with a `tcgplayerProductId` is one TCGplayer sells;
+one without is a product only this list knows.
 
 The file is refused whole when it is not JSON of that shape (`null` in
 place of the file, a set or a product included), when a key is given
 twice at any of the three levels (the error names it), when a set code or
-a product name is empty, when an identifier with a name from the list
-above has a value that is not a string, when a product has no
-identifiers, or when a `tcgplayerProductId` is not a positive decimal or
-is claimed by two products.
+a product name is empty, when an identifier's value is not a string, when
+a product has no identifiers, or when a `tcgplayerProductId` is not a
+positive decimal or is claimed by two products.
 
-Two things cost one id instead of the file: an identifier whose name is
-outside the list above, so a store added upstream before it is added here
-loses only its own ids, and a store id that is empty or has space at
-either end. Each is dropped, and the build logs one line counting and
-naming them:
-`sealed ids: N identifiers dropped, an unknown name or a store id empty or padded: GD01 "Box" ebayId, ...`.
+A store id whose name or value is empty or has space at either end costs
+that id instead of the file. It is dropped, and the build logs one line
+counting and naming them:
+`sealed ids: N store ids dropped, the name or the id empty or padded: GD01 "Box" "mcmId", ...`.
 Leading zeros are a store's own spelling and are kept. A product with no
 `tcgplayerProductId` left with no id at all is not published.
 

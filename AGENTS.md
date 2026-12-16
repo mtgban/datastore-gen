@@ -38,12 +38,12 @@ Two corollaries shape every change:
   consumer reads the fields, never the shape of an id. That holds for a
   sealed product TCGplayer does not sell too: its id is minted from its set
   code and its name, by rule, every build. What a sealed product carries
-  beside its id, its store ids (`mcmId`, `cardtraderId`, `csiId`, `scgId`,
-  `miniaturemarketId`) and the products TCGplayer does not sell at all, is
-  not decided here: it is read from the list `mtgban/non-mtg-sealed`
-  publishes (`-sealed-ids`), where it is reviewed, and nothing in this
-  repository maintains it. A wrong store id is fixed there, never patched
-  here (`docs/sealed-store-ids.md`).
+  beside its id, its store ids (`mcmId`, `csiId`, ...) and the products
+  TCGplayer does not sell at all, is not decided here: it is read from the
+  list `mtgban/non-mtg-sealed` publishes (`-sealed-ids`), where it is
+  reviewed, and nothing in this repository maintains it. A new store needs
+  no change here, and a wrong store id is fixed there, never patched here
+  (`docs/sealed-store-ids.md`).
 - **The catalog decides the finishes.** A printing TCGplayer prices a sku
   for exists; one it does not is not invented from upstream. Upstream
   supplies annotation (a printing id, a clean image, a release date) and the
