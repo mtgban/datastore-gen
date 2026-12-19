@@ -334,6 +334,57 @@ func catalogNumber(product tcgplayer.Product) string {
 	return strings.TrimSpace(product.Extended("Number"))
 }
 
+// foldedProducts are the products the catalog moved into Riftbound Bundles
+// (24977) when it stopped listing their groups, keyed by product id to the
+// group they were filed under. A set code is part of every id the build
+// writes, so leaving them folded would re-key their printings and drop
+// the four sets.
+var foldedProducts = handtable.New("foldedProducts", map[int]int{
+	658333: 24502, 670598: 24502, 672073: 24502, 672083: 24502, 672088: 24502,
+	722659: 24502, 722660: 24502, 722662: 24502,
+	710238: 24797, 710873: 24797, 710874: 24797, 710875: 24797,
+	716007: 24861, 716008: 24861, 716010: 24861, 716012: 24861,
+	716013: 24861, 716015: 24861, 716016: 24861, 716018: 24861,
+	716020: 24861, 716021: 24861, 716022: 24861, 716024: 24861,
+	716026: 24861, 716028: 24861, 716034: 24861, 716035: 24861,
+	716036: 24861,
+	732649: 24943, 732651: 24943, 732652: 24943, 732653: 24943,
+	732654: 24943, 732655: 24943,
+})
+
+// foldedGroups are the groups behind foldedProducts, as the catalog listed
+// them before dropping them.
+var foldedGroups = handtable.New("foldedGroups", map[int]tcgplayer.Group{
+	24502: {GroupID: 24502, Name: "Riftbound Worlds Bundle 2025", Abbreviation: "RWB", PublishedOn: "2025-10-28T00:00:00", CategoryID: riftboundCategory},
+	24797: {GroupID: 24797, Name: "Secret Garden", Abbreviation: "SGN", PublishedOn: "2025-07-30T00:00:00", CategoryID: riftboundCategory},
+	24861: {GroupID: 24861, Name: "T1 2025 Worlds Champion Bundles", Abbreviation: "T12025", PublishedOn: "2026-08-01T00:00:00", CategoryID: riftboundCategory},
+	24943: {GroupID: 24943, Name: "Riftbound x K/DA: Couture Collection", Abbreviation: "RXK/DA", PublishedOn: "2026-11-11T00:00:00", CategoryID: riftboundCategory},
+})
+
+// unfoldGroups files foldedProducts back under their groups, and restores
+// a group the catalog no longer lists. A row counts as used only while the
+// catalog still disagrees, so the hand table report names the ones TCGplayer
+// has since put back.
+func unfoldGroups(catalog *tcgplayer.CatalogDump) {
+	listed := map[int]bool{}
+	for _, group := range catalog.Groups {
+		listed[group.GroupID] = true
+	}
+	for _, id := range slices.Sorted(maps.Keys(foldedGroups.Rows())) {
+		if !listed[id] {
+			foldedGroups.Use(id)
+			catalog.Groups = append(catalog.Groups, foldedGroups.Rows()[id])
+		}
+	}
+	for i, product := range catalog.Products {
+		group, found := foldedProducts.Rows()[product.ProductID]
+		if found && product.GroupID != group {
+			foldedProducts.Use(product.ProductID)
+			catalog.Products[i].GroupID = group
+		}
+	}
+}
+
 // withPublicCode gives a printing the gallery's code, which its number is
 // published from, where the catalog files the product under one. One filed
 // with none publishes neither (SPECIFICATIONS §2.2): 2 products on 2026-11-03.
@@ -1000,6 +1051,7 @@ func main() {
 		Count:   countDatastore, Unit: "printings",
 	})
 	catalog := b.ReadCatalog()
+	unfoldGroups(&catalog)
 	// The finishes as TCGplayer names them, which is how every other game
 	// names its own; a printing TCGplayer does not list does not exist.
 	finishes := emit.PrintingNames(&catalog)
