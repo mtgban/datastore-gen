@@ -8,6 +8,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+
+	"github.com/mtgban/go-tcgplayer"
 )
 
 // row is a gallery card row as the build holds it: the id, the set, and the
@@ -179,5 +181,28 @@ func TestRepeatedRows(t *testing.T) {
 		if got := repeatedRows(test.payload); !slices.Equal(got, test.want) {
 			t.Errorf("%s: repeatedRows = %q, want %q", test.desc, got, test.want)
 		}
+	}
+}
+
+// TestUnfoldGroups pins that the products TCGplayer folded into Riftbound
+// Bundles go back to the group they were filed under, with the group
+// restored.
+func TestUnfoldGroups(t *testing.T) {
+	catalog := tcgplayer.CatalogDump{
+		Groups: []tcgplayer.Group{{GroupID: 24977, Abbreviation: "RFTB"}},
+		Products: []tcgplayer.Product{
+			{ProductID: 670598, GroupID: 24977},
+			{ProductID: 738952, GroupID: 24977},
+		},
+	}
+	unfoldGroups(&catalog)
+	if got := catalog.Products[0].GroupID; got != 24502 {
+		t.Errorf("product 670598 is in group %d, want 24502", got)
+	}
+	if got := catalog.Products[1].GroupID; got != 24977 {
+		t.Errorf("product 738952 is in group %d, want 24977", got)
+	}
+	if len(catalog.Groups) != 5 {
+		t.Errorf("%d groups, want the listed one and the four restored", len(catalog.Groups))
 	}
 }
