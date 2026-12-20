@@ -44,6 +44,8 @@ var handNames = handtable.New("handNames", map[int]string{
 	84973: "Drowzee",
 	// Truncated rather than misspelled, but a name no query carries.
 	89808: "Team Galactic's Invention G-107 Technical Machine G",
+	// The card is Tropical Wind, as this catalog's other six products say.
+	97810: "Tropical Wind",
 })
 
 // handDates are release dates for the groups neither source can date: the
