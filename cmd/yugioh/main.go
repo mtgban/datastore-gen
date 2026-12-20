@@ -1451,6 +1451,7 @@ func main() {
 	// The European first prints, minted after the fold so it cannot rewrite
 	// their "European" label back into a promo type of its own.
 	cards = mintEuropeanPrints(cards, sets, ygoCardList)
+	cards = mintCardmarketPrints(cards, ygoCardList)
 	log.Printf("emitting %d sets, %d card entries over %d products, %d sealed",
 		len(sets), len(cards), len(singles), len(sealed))
 	build.LogCoverage(len(singles), catalogFinishes)
@@ -1465,7 +1466,7 @@ func main() {
 	doc.Lists()
 	doc.DropRepeatedFinishes()
 	if kept, unknown := dropUnsold(doc.Cards); len(unknown) > 0 {
-		log.Printf("unsold: %d entries name no product and are no European first print, dropped: %s", len(unknown), strings.Join(unknown, "; "))
+		log.Printf("unsold: %d entries name no product and are no European first print or Cardmarket printing, dropped: %s", len(unknown), strings.Join(unknown, "; "))
 		doc.Cards = kept
 	}
 	doc.DropEmptySets()
@@ -1482,9 +1483,10 @@ func europeanPrint(number, passcode string) bool {
 	return europeanNumberRe.MatchString(number) && passcode != "" && passcode != "0"
 }
 
-// dropUnsold drops an entry naming no product that is no European first
-// print, the one kind of card this build mints, rather than publish a card
-// nothing prices and nothing explains. It returns the entries kept, in
+// dropUnsold drops an entry naming no product that is neither a European
+// first print nor a printing minted from a Cardmarket product, the kinds of
+// card this build mints, rather than publish a card nothing prices and
+// nothing explains. It returns the entries kept, in
 // order, and what it dropped.
 func dropUnsold(cards []*emit.Card) ([]*emit.Card, []string) {
 	kept := make([]*emit.Card, 0, len(cards))
@@ -1494,7 +1496,7 @@ func dropUnsold(cards []*emit.Card) ([]*emit.Card, []string) {
 		if id := entry.ExternalLinks.KonamiID; id != 0 {
 			passcode = fmt.Sprint(id)
 		}
-		if entry.ExternalLinks.TCGPlayerID == 0 && !europeanPrint(entry.Number, passcode) {
+		if entry.ExternalLinks.TCGPlayerID == 0 && entry.ExternalLinks.CardmarketID == 0 && !europeanPrint(entry.Number, passcode) {
 			dropped = append(dropped, fmt.Sprintf("%s (%s %s)", entry.ID, entry.Name, entry.Number))
 			continue
 		}
@@ -1529,7 +1531,8 @@ var properties = map[string][]string{
 
 // validationRules are what this game adds to the shared re-read of the
 // output: every card names its product, but for the European first prints
-// minted from YGOPRODeck, which carry their passcode instead. The build
+// minted from YGOPRODeck, which carry their passcode instead, and the
+// printings minted from a Cardmarket product, which carry its id. The build
 // drops any other before encoding, so meeting one here is its own bug. A
 // minted print's number stands for its product, so its runs pass as one.
 func validationRules() validate.Rules {
@@ -1541,7 +1544,7 @@ func validationRules() validate.Rules {
 			return "number " + card.Number
 		},
 		Check: func(card validate.Card) error {
-			if card.TcgPlayerID == 0 && !europeanPrint(card.Number, card.Link("konamiId")) {
+			if card.TcgPlayerID == 0 && card.Link("cardmarketId") == "" && !europeanPrint(card.Number, card.Link("konamiId")) {
 				return fmt.Errorf("card %q (%s) missing identity", card.Name, card.ID)
 			}
 			return nil
