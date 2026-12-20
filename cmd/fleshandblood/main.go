@@ -1152,6 +1152,7 @@ func main() {
 	}
 
 	sealed := build.SealedEntries(split.Sealed, build.GroupShelf(groupByID, codes), strings.ToLower, b.SealedIDs())
+	cards = mintCardmarketPrints(cards, sets)
 	dropped, tokens := foldPromoTypes(cards)
 	log.Printf("promo types: %d labels dropped as the printing's own facts, %d tokens left, each one a slug", dropped, tokens)
 	log.Printf("emitting %d sets, %d card entries over %d products (%d not in English), %d sealed",
