@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -52,8 +53,8 @@ func TestMintedCardmarketLinksBucky(t *testing.T) {
 	if linked[597095] != 800381 || len(linked) != 1 {
 		t.Errorf("mintedCardmarket linked %v, want only 597095 -> 800381", linked)
 	}
-	if len(reports) != 1 || !strings.Contains(reports[0], "given cardmarketId 800381") {
-		t.Errorf("mintedCardmarket reported %v, want the one row applied", reports)
+	if !slices.ContainsFunc(reports, func(r string) bool { return strings.HasPrefix(r, "597095 given cardmarketId 800381") }) {
+		t.Errorf("mintedCardmarket reported %v, want Bucky's row applied", reports)
 	}
 }
 
@@ -63,13 +64,13 @@ func TestMintedCardmarketLinksBucky(t *testing.T) {
 // claim would keep the loader from indexing for either.
 func TestMintedCardmarketStandsDown(t *testing.T) {
 	linked, reports := mintedCardmarket(nil, nil)
-	if len(linked) != 0 || len(reports) != 1 || !strings.Contains(reports[0], "not minted") {
+	if len(linked) != 0 || !slices.ContainsFunc(reports, func(r string) bool { return strings.HasPrefix(r, "597095 is not minted") }) {
 		t.Errorf("with 597095 not minted: linked %v, reported %v", linked, reports)
 	}
 
 	cards := decodeCards(t, linksCard(3500, "Bucky - Squirrel Squeak Tutor", 800381, 0))
 	linked, reports = mintedCardmarket([]tcgplayer.Product{{ProductID: 597095}}, cards)
-	if len(linked) != 0 || len(reports) != 1 || !strings.Contains(reports[0], "stands down") {
+	if len(linked) != 0 || !slices.ContainsFunc(reports, func(r string) bool { return strings.HasPrefix(r, "597095 stands down") }) {
 		t.Errorf("with 800381 carried upstream: linked %v, reported %v", linked, reports)
 	}
 }

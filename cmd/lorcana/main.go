@@ -849,9 +849,12 @@ func decodeCard(item any) (card, bool) {
 // carries one for it. Bucky's errata (597095) is Cardmarket's V.2 of Rise of
 // the Floodborn #73 (800381), and CardTrader's Errata Cards blueprint 311912
 // links the two. TCGplayer sells one other errata, Elsa - Gloves Off (618771),
-// and neither Cardmarket nor CardTrader sells it apart from the card.
+// and neither Cardmarket nor CardTrader sells it apart from the card. The
+// Japan-exclusive Ink Drops are Cardmarket's V.3 and V.4, by their pictures.
 var mintedCardmarketIDs = map[int]int{
 	597095: 800381, // Bucky - Squirrel Squeak Tutor (Errata Version)
+	730030: 919290, // Ink Drop (JP Exclusive)
+	730031: 919291, // Ink Drop (Blue) (JP Exclusive)
 }
 
 // mintedCardmarket answers the Cardmarket id each minted product carries
