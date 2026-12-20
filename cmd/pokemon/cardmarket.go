@@ -1,8 +1,10 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
 	"log"
+	"maps"
 	"os"
 	"regexp"
 	"slices"
@@ -334,4 +336,102 @@ func stampedFinish(shelf, name string, from []*emit.Card, sets map[string]*emit.
 		}
 	}
 	return "Holofoil"
+}
+
+// cardmarketPrinting is a printing Cardmarket sells as a product of its own
+// and no catalog of ours lists: the entry it reprints, and what tells it
+// apart from that entry. An empty setCode or rarity keeps the entry's.
+type cardmarketPrinting struct {
+	from            string
+	setCode, rarity string
+	finish, variant string
+	promoTypes      []string
+	watermark       string
+}
+
+// cardmarketPrintings names those printings by their Cardmarket product,
+// each read off the product's picture. A product an entry already carries,
+// minted from a stamp shelf above, only takes the stamp, which is what tells
+// the two Southeast Asia copies of one card apart.
+var cardmarketPrintings = handtable.New("cardmarketPrintings", map[int]cardmarketPrinting{
+	914473: {"093_712963", "", "", "Normal", "Game On!", []string{"gameon"}, ""},
+	573477: {"78-123_88095", "", "", "Normal", "Pokemon Day", []string{"pokemonday"}, ""},
+	679290: {"64-92_89264", "", "", "Normal", "Kraze Club", []string{"krazeclub"}, ""},
+	722694: {"22-83_113680", "", "", "Holofoil", "20th Anniversary", []string{"20thanniversary"}, ""},
+	722692: {"8-83_113666", "", "", "Holofoil", "20th Anniversary", []string{"20thanniversary"}, ""},
+	448213: {"90-108_124103", "PR-1539", "Promo", "Holofoil", "Europe International Championship", []string{"europeinternationalchampionship"}, ""},
+	449698: {"35-106_86841", "PR-1539", "Promo", "Normal", "Regional Championships", []string{"regionalchampionships"}, ""},
+	371592: {"bw100_87677_holofoil", "", "", "Holofoil", "Pokemon League", []string{"pokemonleague"}, ""},
+	865255: {"134-162_481839", "", "", "Normal", "Kabu Fukase", nil, "kabu fukase"},
+	868064: {"87-99_85365", "WCD2012", "", "Normal", "Shuto Itagaki", nil, "shuto itagaki"},
+
+	// Southeast Asia: the copy the shelf minted, then the second stamp.
+	780007: {"", "", "", "", "GYM", []string{"gym"}, ""},
+	819255: {"164-197_mkm780007_holofoil", "", "", "Holofoil", "Great Ball League", []string{"greatballleague"}, ""},
+	833720: {"", "", "", "", "GYM", []string{"gym"}, ""},
+	855687: {"004-131_mkm833720_holofoil", "", "", "Holofoil", "Premier Ball League", []string{"premierballleague"}, ""},
+	819256: {"", "", "", "", "Great Ball League", []string{"greatballleague"}, ""},
+	850138: {"061-064_mkm819256", "", "", "Normal", "GYM", []string{"gym"}, ""},
+	822320: {"", "", "", "", "Master Ball League", []string{"masterballleague"}, ""},
+	850129: {"144-162_mkm822320", "", "", "Normal", "GYM", []string{"gym"}, ""},
+	819257: {"", "", "", "", "Great Ball League", []string{"greatballleague"}, ""},
+	850147: {"189-191_mkm819257", "", "", "Normal", "GYM", []string{"gym"}, ""},
+	850149: {"149-159_682462_holofoil", "", "", "Holofoil", "GYM", []string{"gym"}, ""},
+})
+
+// carryCardmarketPrintings mints each of cardmarketPrintings beside the
+// entry it reprints, with the product's id as its only price, or stamps the
+// entry already carrying the product.
+func carryCardmarketPrintings(cards []*emit.Card) []*emit.Card {
+	byID := map[string]*emit.Card{}
+	byProduct := map[int]*emit.Card{}
+	for _, entry := range cards {
+		byID[entry.ID] = entry
+		if id := entry.ExternalLinks.CardmarketID; id != 0 {
+			byProduct[id] = entry
+		}
+	}
+	var minted, stamped int
+	for _, id := range slices.Sorted(maps.Keys(cardmarketPrintings.Rows())) {
+		row := cardmarketPrintings.Rows()[id]
+		if entry, carried := byProduct[id]; carried {
+			if entry.Variant != "" {
+				log.Printf("cardmarket: %d is labelled %q by its source; the hand row stands down", id, entry.Variant)
+				continue
+			}
+			cardmarketPrintings.Use(id)
+			entry.Variant, entry.PromoTypes = row.variant, withOrganizedPlay(row.promoTypes)
+			stamped++
+			continue
+		}
+		from, held := byID[row.from]
+		if !held {
+			log.Printf("cardmarket: %d reprints %s, which the build does not carry; not minted", id, row.from)
+			continue
+		}
+		cardmarketPrintings.Use(id)
+		stem := from.Number
+		if from.Total != "" {
+			stem += "-" + from.Total
+		}
+		cards = append(cards, &emit.Card{
+			ID:            fmt.Sprintf("%s_mkm%d%s", emit.IDStem(stem), id, emit.FinishSuffix(row.finish)),
+			Name:          from.Name,
+			SetCode:       cmp.Or(row.setCode, from.SetCode),
+			Number:        from.Number,
+			Total:         from.Total,
+			Rarity:        cmp.Or(row.rarity, from.Rarity),
+			Finish:        row.finish,
+			Variant:       row.variant,
+			PromoTypes:    withOrganizedPlay(row.promoTypes),
+			Watermark:     cmp.Or(row.watermark, from.Watermark),
+			Language:      from.Language,
+			Type:          from.Type,
+			Types:         slices.Clone(from.Types),
+			ExternalLinks: emit.Links{CardmarketID: id},
+		})
+		minted++
+	}
+	log.Printf("cardmarket: %d printings only Cardmarket sells minted by hand, %d stamp shelf entries labelled", minted, stamped)
+	return cards
 }

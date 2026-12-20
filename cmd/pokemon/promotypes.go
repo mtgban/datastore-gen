@@ -373,7 +373,7 @@ var organizedPlayTokens = handtable.New("organizedPlayTokens", map[string]bool{
 	"pokemonleague": true, "eleague": true,
 	"leaguecup": true, "leaguechallenge": true, "leaguepromo": true,
 	"wotcleaguepromo": true, "greatballleague": true, "ultraballleague": true,
-	"masterballleague": true,
+	"masterballleague": true, "premierballleague": true,
 	// The program itself, and its staff
 	"playpokemon": true, "playerrewards": true, "staff": true,
 })
