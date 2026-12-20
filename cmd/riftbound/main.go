@@ -327,11 +327,24 @@ func publicCode(setCode, number string) string {
 	return setCode + "-" + strings.Join(strings.Fields(number), "")
 }
 
+// numberFixes are the numbers the catalog gets wrong, by product id: the
+// Jarvan IV signature is filed at 179*/167, Aphelios's number, where its
+// unsigned twin 722306 is 176/167 and Cardmarket and Star City Games say 176*.
+var numberFixes = handtable.New("numberFixes", map[int]string{
+	724641: "176*/167",
+})
+
 // catalogNumber is the catalog's own Number, or "" where it gives none or
 // only blanks, read by numberFor and withPublicCode alike so the two cannot
 // disagree on which products are numbered.
 func catalogNumber(product tcgplayer.Product) string {
-	return strings.TrimSpace(product.Extended("Number"))
+	number := strings.TrimSpace(product.Extended("Number"))
+	fix, found := numberFixes.Rows()[product.ProductID]
+	if found && fix != number {
+		numberFixes.Use(product.ProductID)
+		return fix
+	}
+	return number
 }
 
 // withPublicCode gives a printing the gallery's code, which its number is

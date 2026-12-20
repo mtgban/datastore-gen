@@ -39,3 +39,20 @@ func TestNumberlessProductPublishesNoNumber(t *testing.T) {
 		t.Errorf("numbered as %q, code %q, number %q; want ogn-653117, OGN-T01, T01", card["id"], card["publicCode"], card["number"])
 	}
 }
+
+// TestNumberFixes pins that the Jarvan IV signature reads 176*/167 whichever
+// number the catalog gives it, and that a catalog already right reads as is.
+func TestNumberFixes(t *testing.T) {
+	jarvan := product("Jarvan IV, Exemplar of Demacia", "179*/167")
+	jarvan.ProductID = 724641
+	got := numberFor(jarvan)
+	if got != "176*/167" {
+		t.Errorf("number %q, want 176*/167", got)
+	}
+	jarvan = product("Jarvan IV, Exemplar of Demacia", "176*/167")
+	jarvan.ProductID = 724641
+	got = numberFor(jarvan)
+	if got != "176*/167" {
+		t.Errorf("a corrected catalog read as %q, want 176*/167", got)
+	}
+}
