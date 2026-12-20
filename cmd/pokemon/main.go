@@ -1440,6 +1440,7 @@ func main() {
 	if mkmMinted == 0 {
 		log.Fatalln("cardmarket: the catalog minted nothing; either the shelves were renamed or the file is not the Pokemon one")
 	}
+	cards = carryCardmarketPrintings(cards)
 
 	log.Printf("release dates: %d printings dated by a year their label stated, where the set states another",
 		datePrintings(cards, sets, stated))
