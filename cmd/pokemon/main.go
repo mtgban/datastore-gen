@@ -1091,7 +1091,7 @@ func main() {
 		s := &singles[i]
 		productID := s.product.ProductID
 
-		image := emit.ImageURL(s.product.ImageURL)
+		image := imageURL(s.product)
 		dex := dexCards[productID]
 		if dex != nil && dex.Image != "" {
 			image = dex.Image + "/high.webp"

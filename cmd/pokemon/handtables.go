@@ -1,6 +1,27 @@
 package main
 
-import "github.com/mtgban/datastore-gen/internal/handtable"
+import (
+	"strings"
+
+	"github.com/mtgban/datastore-gen/internal/emit"
+	"github.com/mtgban/datastore-gen/internal/handtable"
+	"github.com/mtgban/go-tcgplayer"
+)
+
+// largeImageGroups are the groups whose 400-wide rendition TCGplayer never
+// made, keyed by the group id: it answers "Not Found" for 137 of Battle
+// Academy's 139 cards, and the 1000-wide one loads for all of them.
+var largeImageGroups = handtable.New("largeImageGroups", map[int]bool{
+	2686: true,
+})
+
+// imageURL is the rendition of a product's picture the datastore links.
+func imageURL(product tcgplayer.Product) string {
+	if largeImageGroups.Has(product.GroupID) {
+		return strings.Replace(product.ImageURL, "_200w.", "_in_1000x1000.", 1)
+	}
+	return emit.ImageURL(product.ImageURL)
+}
 
 // handNames correct the names the catalog misspells, keyed by the product
 // id, which the catalog never reuses. Each one is the catalog contradicting
