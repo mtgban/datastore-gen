@@ -159,9 +159,6 @@ func TestPostSendsTheBodyOnEveryAttempt(t *testing.T) {
 	}
 }
 
-// TestCacheStandsInForAnUnreachableUpstream pins the fallback: a live fetch
-// that fails on every attempt is answered from the cache, and the log says
-// so with the cache's date.
 func TestFetchSendsItsToken(t *testing.T) {
 	for _, tt := range []struct{ bearer, want string }{
 		{"", ""},
@@ -182,6 +179,9 @@ func TestFetchSendsItsToken(t *testing.T) {
 	}
 }
 
+// TestCacheStandsInForAnUnreachableUpstream pins the fallback: a live fetch
+// that fails on every attempt is answered from the cache, and the log says
+// so with the cache's date.
 func TestCacheStandsInForAnUnreachableUpstream(t *testing.T) {
 	quietWaits(t)
 	buf := capturedLog(t)
