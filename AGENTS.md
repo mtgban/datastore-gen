@@ -154,7 +154,7 @@ held still. Per game: fleshandblood `-fab-cards`, `-fab-sets`; gundam
 `-gcg-cards`; lorcana `-lorcana` and `-cardmarket-catalog` (both required);
 onepiece `-punk-cards`, `-punk-packs`, `-cardmarket-catalog` (required);
 palworld `-palworld-cards`; pokemon `-tcgdex-sets`, `-tcgdex-cards`,
-`-pokemontcg-sets`, `-cardmarket-catalog` (required); riftbound `-gallery`;
+`-pokemontcg-sets`, `-cardtrader-images`, `-cardmarket-catalog` (required); riftbound `-gallery`;
 yugioh `-ygoprodeck-sets`, `-ygoprodeck-cards`. The rest default to a
 public URL or the live API, asked through `emit.Upstream`, which retries a
 blip and, given `-upstream-cache <dir>`, falls back on the last response

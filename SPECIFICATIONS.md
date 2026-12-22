@@ -504,7 +504,7 @@ alone and counted in one line; leading zeros are kept. A file it reads logs
 | lorcana | 71 | LorcanaJSON `allCards.json`, the Cardmarket catalog | `-lorcana` (required), `-cardmarket-catalog` (required) | is the datastore; catalog adds product ids and the finishes sold; the Cardmarket catalog names the product of each foil TCGplayer sells apart |
 | onepiece | 68 | punk-records `cards_by_id.json`, `packs.json`, the Cardmarket catalog | `-punk-cards`, `-punk-packs`, `-cardmarket-catalog` (required) | the witness for names; `bandaiId` where the pack agrees with the group; 59 printings hand-carried from CardTrader blueprints (54 pre-errata, three OP-RP, two PRB-01 reprints); three products the catalog files under another card's number renumbered by product id, and the ones Cardmarket's pre-errata shelf sells beyond them minted from their product, read off the printing their number names |
 | palworld | 91 | palworldtcg.gg `api/v1/cards` | `-palworld-cards` | numbers the one numberless product; English (`EBP01-001`) and Japanese (`BP01-001`) numbering reconciled to the printed form |
-| pokemon | 3 | tcgdex GraphQL, pokemontcg.io sets, the Cardmarket catalog | `-tcgdex-sets`, `-tcgdex-cards`, `-pokemontcg-sets`, `-cardmarket-catalog` (required) | `tcgdexId`, symbols, set dates; mints tcgdex cards and sets the catalog lacks and the Cardmarket-only stamped promos (SEA, Professor Program) from the printing their number names |
+| pokemon | 3 | tcgdex GraphQL, pokemontcg.io sets, the Cardmarket catalog, Card Trader's blueprints | `-tcgdex-sets`, `-tcgdex-cards`, `-pokemontcg-sets`, `-cardmarket-catalog` (required), `-cardtrader-images` | `tcgdexId`, symbols, set dates; Card Trader's picture of a product TCGplayer has none of, joined by product id; mints tcgdex cards and sets the catalog lacks and the Cardmarket-only stamped promos (SEA, Professor Program) from the printing their number names |
 | riftbound | 89 | the official card gallery (Next.js data URL resolved from the page) | `-gallery` | is the datastore; catalog decides finishes and adds the products the gallery lacks |
 | yugioh | 2 | YGOPRODeck `cardsets.php`, `cardinfo.php` | `-ygoprodeck-sets`, `-ygoprodeck-cards` | release dates, passcodes (`konamiId`), the witness for names; mints the European first-print run of a set the catalog sells only the North American run of; no image (hotlinking forbidden) |
 
@@ -518,7 +518,7 @@ log, when the upstream will not answer. The objects are named for their
 flags in `.github/scripts/games.sh` (`cached_objects`): `gallery`,
 `lorcana-allcards`, `punk-cards`, `punk-packs`, `ygoprodeck-sets`,
 `ygoprodeck-cards`, `fab-cards`, `fab-sets`, `tcgdex-sets`, `tcgdex-cards`,
-`pokemontcg-sets`, `gcg-cards`, `palworld-cards`.
+`pokemontcg-sets`, `cardtrader-images`, `gcg-cards`, `palworld-cards`.
 
 Per-game notes an agent needs:
 

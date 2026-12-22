@@ -255,7 +255,9 @@ foil TCGplayer sells apart, and a build without it would publish a datastore
 quietly missing them; the other upstreams default to their public
 URLs. `cmd/pokemon` additionally takes `-tcgdex-sets`, `-tcgdex-cards` and
 `-pokemontcg-sets` to read saved responses instead of querying the live
-APIs. `cmd/fleshandblood` takes `-fab-cards` and `-fab-sets`,
+APIs, and `-cardtrader-images` for Card Trader's pictures, which it queries
+with the token in `CARDTRADER_TOKEN_BEARER` and builds without when it has
+neither. `cmd/fleshandblood` takes `-fab-cards` and `-fab-sets`,
 `cmd/riftbound` takes `-gallery` to read a saved card-gallery payload,
 `cmd/gundam` takes `-gcg-cards` and `cmd/palworld` `-palworld-cards`.
 

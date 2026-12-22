@@ -63,6 +63,8 @@ type Upstream struct {
 	// CacheDir is the directory the last good response is kept in as
 	// CacheName, or "" to keep none.
 	CacheDir, CacheName string
+	// Bearer is the token Fetch signs its requests with, or "" for none.
+	Bearer string
 }
 
 // Fetch reads a local path, or an http(s) location when one is given, so a
@@ -75,7 +77,14 @@ func (u Upstream) Fetch(location string) ([]byte, error) {
 	}
 	return u.Cached(func() ([]byte, error) {
 		return retrying(u.name(location), func() (*http.Request, error) {
-			return http.NewRequest(http.MethodGet, location, nil)
+			req, err := http.NewRequest(http.MethodGet, location, nil)
+			if err != nil {
+				return nil, err
+			}
+			if u.Bearer != "" {
+				req.Header.Set("Authorization", "Bearer "+u.Bearer)
+			}
+			return req, nil
 		})
 	})
 }
