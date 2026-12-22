@@ -92,7 +92,7 @@ cached_objects() {
     onepiece)      echo "punk-cards punk-packs" ;;
     yugioh)        echo "ygoprodeck-sets ygoprodeck-cards" ;;
     fleshandblood) echo "fab-cards fab-sets" ;;
-    pokemon)       echo "tcgdex-sets tcgdex-cards pokemontcg-sets" ;;
+    pokemon)       echo "tcgdex-sets tcgdex-cards pokemontcg-sets cardtrader-images" ;;
     gundam)        echo "gcg-cards" ;;
     palworld)      echo "palworld-cards" ;;
   esac
@@ -100,8 +100,9 @@ cached_objects() {
 
 # The live source of one cached object, for a measurement to fetch it once
 # from: a URL, or a script that writes it. An object with none here (the
-# tcgdex GraphQL responses), or whose source will not answer, is read from
-# the bucket, where the last publish left it.
+# tcgdex GraphQL responses, Card Trader's pictures, which take a token), or
+# whose source will not answer, is read from the bucket, where the last
+# publish left it.
 live_source() {
   case "$2" in
     gallery)          echo "$GAMES_DIR/fetch-riftbound-gallery.sh" ;;
@@ -144,6 +145,8 @@ upstream_flags() {
     echo "${pair%%:*}=$WORK/$1-${pair#*:}.json"
   done
   for pair in $(cached_objects "$1"); do
+    # No publish has kept Card Trader's pictures until one has had its token.
+    [ "$pair" = cardtrader-images ] && [ ! -f "$WORK/$1-$pair.json" ] && continue
     echo "${pair%%:*}=$WORK/$1-${pair#*:}.json"
   done
   # An optional object is pinned only when the bucket had one to fetch.
@@ -195,7 +198,10 @@ fetch_inputs() {
         esac && continue
         echo "$g: $object did not answer; reading the last one a publish built on"
       fi
-      bucket "$g/$object.json.xz" "$WORK/$g-$object.json"
+      if ! bucket "$g/$object.json.xz" "$WORK/$g-$object.json"; then
+        [ "$object" = cardtrader-images ] || return 1
+        echo "$g: no $object in the bucket yet; building without it"
+      fi
     done
     for pair in $(optional_objects "$g"); do
       fetch_optional "$g" "${pair#*:}" "$WORK/$g-${pair#*:}.json"

@@ -204,6 +204,9 @@ jobs:
           # Overrides the upstream LorcanaJSON location when set (it lives
           # on go-mtgban today, not at the org level).
           DATASTORE_LORCANA: ${{ vars.DATASTORE_LORCANA }}
+          # Pokemon's pictures of the cards TCGplayer has none of. Without
+          # it the build uses the last ones a publish kept, or none.
+          CARDTRADER_TOKEN_BEARER: ${{ matrix.game == 'pokemon' && secrets.CARDTRADER_TOKEN_BEARER || '' }}
           GAME: ${{ matrix.game }}
         run: |
           source .github/scripts/games.sh

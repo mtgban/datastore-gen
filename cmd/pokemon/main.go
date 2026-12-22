@@ -115,6 +115,7 @@ func main() {
 	tcgdexCards := flag.String("tcgdex-cards", "", "tcgdex cards GraphQL response file (default: query the live API)")
 	pokemontcgSets := flag.String("pokemontcg-sets", "", "pokemontcg.io sets response file, read for the symbols tcgdex has none of (default: query the live API)")
 	cardmarketCatalogPath := flag.String("cardmarket-catalog", "", "published Cardmarket catalog, read for the stamped promos no other catalog lists (required)")
+	cardtraderImages := flag.String("cardtrader-images", "", "JSON map of TCGplayer product id to Card Trader's picture, read for the products TCGplayer has none of (default: query the live API with $"+cardtraderToken+")")
 	b := build.Start(build.Game{Category: pokemonCategory, Rules: validationRules()})
 	// The stamped promos are the only rows of theirs anyone publishes, and
 	// losing them is not a failure this build would otherwise notice: 83
@@ -1087,6 +1088,11 @@ func main() {
 	// The year each entry's labels stated, keyed by the entry's id, for
 	// datePrintings to publish where the set does not already state it.
 	stated := map[string]string{}
+	pictures, err := loadCardtraderImages(*cardtraderImages, b.UpstreamCache)
+	if err != nil {
+		log.Printf("Card Trader: %v; the cards TCGplayer has no picture of keep its link", err)
+	}
+	var unpictured, pictured int
 	for i := range singles {
 		s := &singles[i]
 		productID := s.product.ProductID
@@ -1095,6 +1101,15 @@ func main() {
 		dex := dexCards[productID]
 		if dex != nil && dex.Image != "" {
 			image = dex.Image + "/high.webp"
+		} else if s.product.ImageCount == 0 {
+			// The catalog links a picture either way: of 250 products it
+			// counts none for, 248 answered with none.
+			unpictured++
+			picture, found := pictures[productID]
+			if found {
+				image = picture
+				pictured++
+			}
 		}
 		for _, finish := range printings[productID] {
 			suffix := emit.FinishSuffix(finish)
@@ -1151,6 +1166,7 @@ func main() {
 			cards = append(cards, entry)
 		}
 	}
+	log.Printf("pictures: TCGplayer has none of %d products, Card Trader has %d of them", unpictured, pictured)
 
 	// Mint the cards tcgdex publishes that the catalog has no product for -
 	// the trainer kits, the McDonald's promos, whole sets TCGplayer files

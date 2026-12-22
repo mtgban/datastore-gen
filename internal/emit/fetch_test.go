@@ -162,6 +162,26 @@ func TestPostSendsTheBodyOnEveryAttempt(t *testing.T) {
 // TestCacheStandsInForAnUnreachableUpstream pins the fallback: a live fetch
 // that fails on every attempt is answered from the cache, and the log says
 // so with the cache's date.
+func TestFetchSendsItsToken(t *testing.T) {
+	for _, tt := range []struct{ bearer, want string }{
+		{"", ""},
+		{"t0ken", "Bearer t0ken"},
+	} {
+		var got string
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			got = r.Header.Get("Authorization")
+		}))
+		_, err := Upstream{Bearer: tt.bearer}.Fetch(server.URL)
+		server.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != tt.want {
+			t.Errorf("token %q sent Authorization %q, want %q", tt.bearer, got, tt.want)
+		}
+	}
+}
+
 func TestCacheStandsInForAnUnreachableUpstream(t *testing.T) {
 	quietWaits(t)
 	buf := capturedLog(t)
