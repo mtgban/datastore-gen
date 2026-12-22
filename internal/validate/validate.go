@@ -38,11 +38,6 @@ var codeShape = regexp.MustCompile(`^[A-Z0-9-]+$`)
 // idShape is a uuid a query can carry.
 var idShape = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
 
-// SetCode reports whether a set code is one a query can carry.
-func SetCode(code string) bool {
-	return codeShape.MatchString(code)
-}
-
 // Card is a card entry as the checks read it: the fields every game writes,
 // and the whole entry for the ones a game's rules read.
 type Card struct {
