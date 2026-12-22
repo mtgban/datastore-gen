@@ -7,10 +7,10 @@ import (
 	"github.com/mtgban/go-tcgplayer"
 )
 
-// TestCutHead pins reading a set's name off a label by letters and digits:
+// TestCutSlug pins reading a set's name off a label by letters and digits:
 // the labels kept the wording the starter decks had before TCGplayer put a
 // code in front of every one of them on 2026-09-29.
-func TestCutHead(t *testing.T) {
+func TestCutSlug(t *testing.T) {
 	for _, test := range []struct {
 		label, head, rest string
 		opens             bool
@@ -22,9 +22,9 @@ func TestCutHead(t *testing.T) {
 		{"starter deck 11 utah deck battle", "starter deck 11 uta", "", false},
 		{"deck battle", "starter deck 11 uta", "", false},
 	} {
-		rest, opens := cutHead(test.label, test.head)
+		rest, opens := cutSlug(test.label, emit.PromoSlug(test.head))
 		if rest != test.rest || opens != test.opens {
-			t.Errorf("cutHead(%q, %q) = %q, %v, want %q, %v", test.label, test.head, rest, opens, test.rest, test.opens)
+			t.Errorf("cutSlug(%q, %q) = %q, %v, want %q, %v", test.label, test.head, rest, opens, test.rest, test.opens)
 		}
 	}
 }

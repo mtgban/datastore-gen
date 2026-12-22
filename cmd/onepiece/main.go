@@ -557,15 +557,11 @@ const gameName = "one piece card game "
 // are known, each name held as the slug cutSlug reads.
 var setNameHeads []string
 
-// cutHead reads a set's name off the front of a label by its letters and
-// digits alone, ending on a word: a label keeps the wording the set had when
-// it was printed ("Starter Deck 11: Uta Deck Battle") after TCGplayer
-// renames the set ("ST-11: Starter Deck 11 Uta", 40 groups on 2026-09-29).
-func cutHead(label, head string) (rest string, opens bool) {
-	return cutSlug(label, emit.PromoSlug(head))
-}
-
-// cutSlug is cutHead on a head already slugged.
+// cutSlug reads a set's name, already slugged, off the front of a label by
+// its letters and digits alone, ending on a word: a label keeps the wording
+// the set had when it was printed ("Starter Deck 11: Uta Deck Battle") after
+// TCGplayer renames the set ("ST-11: Starter Deck 11 Uta", 40 groups on
+// 2026-09-29).
 func cutSlug(label, want string) (rest string, opens bool) {
 	if want == "" {
 		return "", false
