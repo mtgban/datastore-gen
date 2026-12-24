@@ -35,7 +35,8 @@ func plain(name, number string) cardmarketPrint {
 
 // cardmarketPrints names those printings by their Cardmarket product. Each is
 // told by the number the card prints, read off its picture on CardTrader,
-// Star City Games or Cardmarket, or named alike by both of the latter two.
+// Star City Games or Cardmarket, or named alike by two of Star City Games,
+// Cardmarket and the publisher's own list of promos.
 var cardmarketPrints = handtable.New("cardmarketPrints", map[int]cardmarketPrint{
 	821689: {name: "Intellect Penalty", setCode: "PR", number: "JDG037", finish: "Cold Foil", rarity: "Promo"},
 	890997: plain("Taipanis, Dracai of Judgement", "JDG079"),
@@ -45,6 +46,9 @@ var cardmarketPrints = handtable.New("cardmarketPrints", map[int]cardmarketPrint
 	921286: {name: "Minerva Themis", setCode: "GEM-24774", number: "GEM219", finish: "Cold Foil", rarity: "Rare"},
 
 	898221: golden("Reaping Blade", "FAB407"),
+	901908: golden("Paragon Plate", "FAB444"),
+	901911: golden("Third Eye of the Sphinx", "FAB446"),
+	901907: golden("Plutonic Starplate", "FAB447"),
 	897551: golden("Gauntlet of Sword and Sorcery", "FAB448"),
 	900359: golden("Obsidian Fire Vein", "FAB452"),
 	917186: golden("Hammerhead, Harpoon Cannon", "FAB453"),
