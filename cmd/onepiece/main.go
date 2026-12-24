@@ -998,7 +998,11 @@ type handCarried struct {
 	// plain Law).
 	cardmarket int
 	// blueprint is CardTrader's own id for the printing, which the entry's
-	// uuid is minted from so it cannot collide with a product id.
+	// uuid is minted from so it cannot collide with a product id. It is 0
+	// where CardTrader has no blueprint of its own for it, and the uuid is
+	// then minted from the Cardmarket product, as mintFromCardmarket's are.
+	// Such a row stays at 0 if CardTrader models the printing later: the
+	// blueprint would move its uuid.
 	blueprint int
 }
 
@@ -1267,6 +1271,9 @@ func carryHandPrinted(rows []handCarried, cards []*emit.Card, sets map[string]*e
 		// either carries none, and is carried for resolution alone.
 		links := emit.Links{CardTraderID: printing.blueprint, CardmarketID: printing.cardmarket}
 		id := fmt.Sprintf("%s_ct%d%s", emit.IDStem(printing.number), printing.blueprint, emit.FinishSuffix(finish))
+		if printing.blueprint == 0 {
+			id = fmt.Sprintf("%s_mkm%d%s", emit.IDStem(printing.number), printing.cardmarket, emit.FinishSuffix(finish))
+		}
 		cards = append(cards, correctedEntry(src, id, printing.number, setCode, finish,
 			printing.parent, printing.label, links, cardNames, statedOn))
 		minted++

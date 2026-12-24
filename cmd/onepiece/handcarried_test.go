@@ -65,3 +65,34 @@ func TestCarryHandPrintedWithoutItsSet(t *testing.T) {
 		t.Errorf("with OP-RP held, carried %d cards, want the reissue in OP-RP too", len(cards))
 	}
 }
+
+// TestCarryHandPrintedWithoutABlueprint pins the id of a row CardTrader has
+// no blueprint for: it is minted from the Cardmarket product.
+func TestCarryHandPrintedWithoutABlueprint(t *testing.T) {
+	for _, row := range handCarriedPrintings {
+		if row.blueprint == 0 && row.cardmarket == 0 {
+			t.Errorf("%s %q has neither a blueprint nor a Cardmarket product to mint its id from", row.number, row.label)
+		}
+	}
+
+	rows := []handCarried{{"OP06-106", "", "PRB01", "Reprint", "", 818060, 0}}
+	hiyori := &emit.Card{
+		ID: "op06-106_100_foil", Name: "Kouzuki Hiyori", SetCode: "OP06", Number: "OP06-106",
+		Rarity: "SR", Finish: "foil", ExternalLinks: emit.Links{TCGPlayerID: 100},
+	}
+	cards := []*emit.Card{hiyori}
+	sets := map[string]*emit.Set{"OP06": {Name: "Wings of the Captain"}, "PRB01": {Name: "Premium Booster -The Best-"}}
+	printed := map[string][]*emit.Card{"OP06-106|": cards}
+	cards = carryHandPrinted(rows, cards, sets, printed, map[string]bool{}, map[string]bool{},
+		map[string]string{}, map[string]bool{}, map[*emit.Card]stated{})
+	if len(cards) != 2 {
+		t.Fatalf("carried %d cards, want the parent and its reprint", len(cards))
+	}
+	got := cards[1]
+	if got.ID != "op06-106_mkm818060_foil" || got.SetCode != "PRB01" {
+		t.Errorf("carried %s in %s, want op06-106_mkm818060_foil in PRB01", got.ID, got.SetCode)
+	}
+	if got.ExternalLinks.CardTraderID != 0 || got.ExternalLinks.CardmarketID != 818060 {
+		t.Errorf("carried links %+v, want the Cardmarket product alone", got.ExternalLinks)
+	}
+}
