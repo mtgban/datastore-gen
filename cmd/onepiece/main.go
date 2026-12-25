@@ -63,17 +63,10 @@
 // which the catalog spells out per product and no two of them share.
 //
 // The official card list also holds printings whose collector number the
-// catalog has no product for, and those would have to be minted for this
-// datastore to be the sum of both sources rather than the catalog alone.
-// Today there are none — every number Bandai publishes has a product, the
-// catalog carrying half again as many printings as the list does — so
-// nothing is minted here and the count is reported at build time instead.
-// The day it stops being zero the log names it, and the set a minted card
-// would be filed under can be worked out against real cases: the list says
-// which set a card belongs to only through the prefix of its number, and
-// only 16 of the 60 prefixes match a catalog abbreviation, so a mapping
-// guessed now against no case at all would mint duplicate sets for sets
-// the catalog already carries.
+// catalog has no product for. Nothing is minted for them: the list says which
+// set such a card belongs to only through the pack it was handed out in, and
+// the promotional packs name none. The build logs how many there are and the
+// first of them; one promo, P-162, was the whole of it on 2026-12-25.
 //
 // Sets are the catalog groups. Abbreviations repeat across groups, so codes
 // are claimed in group-id order: the first group to claim an abbreviation
@@ -834,10 +827,10 @@ func nameLanguage(quals []string) string {
 }
 
 // numberFor is the collector number a product is filed under: the catalog's
-// own Number, and none where it files none (SPECIFICATIONS §2.2), so the
-// 244 DON!! cards and 5 promo Leaders are carried on their product id alone
-// (docs/onepiece-numberless-ids.md), or its numberFixes row while the
-// catalog still disagrees with it.
+// own Number, and none where it files none (SPECIFICATIONS §2.2), as on the
+// DON!! cards and the sealed-battle Leaders, which are carried on their
+// product id alone (docs/onepiece-numberless-ids.md); or its numberFixes row
+// while the catalog still disagrees with it.
 func numberFor(product tcgplayer.Product) string {
 	number := product.Extended("Number")
 	fixed, found := numberFixes.Rows()[product.ProductID]
@@ -1361,22 +1354,18 @@ func carryHandPrinted(rows []handCarried, cards []*emit.Card, sets map[string]*e
 			carriedArt[printing.number+"|"+printing.parent] = true
 		}
 
-		// A catalog id carries "_<product id>" before its finish suffix,
-		// so "_ct<blueprint id>" cannot meet one however the numbers
-		// fall, and the suffix stays last the way every other id here
-		// spells it.
 		finish := parentFinish(candidates, byRarity)
 		if printing.finish != "" {
 			finish = printing.finish
 		}
-		// The blueprint is what this printing was minted from, and until
-		// now it was legible only inside the uuid - the one fact about a
-		// hand-carried entry that had to be read out of an id rather than
-		// off a field. It is published here so nothing has to.
 		// No TCGplayer product sells it, so the Cardmarket one is the only
 		// id it can be priced by; a printing Cardmarket does not sell
 		// either carries none, and is carried for resolution alone.
 		links := emit.Links{CardTraderID: printing.blueprint, CardmarketID: printing.cardmarket}
+		// A catalog id carries "_<product id>" before its finish suffix,
+		// so "_ct<blueprint id>" cannot meet one however the numbers
+		// fall, and the suffix stays last the way every other id here
+		// spells it.
 		id := fmt.Sprintf("%s_ct%d%s", emit.IDStem(printing.number), printing.blueprint, emit.FinishSuffix(finish))
 		if printing.blueprint == 0 {
 			id = fmt.Sprintf("%s_mkm%d%s", emit.IDStem(printing.number), printing.cardmarket, emit.FinishSuffix(finish))
@@ -1541,9 +1530,9 @@ func mintFromCardmarket(path string, cards []*emit.Card, printed map[string][]*e
 			continue
 		}
 		carried[key] = true
+		finish := parentFinish(candidates, byRarity)
 		// "_mkm<product id>" cannot meet a catalog id's "_<product id>" or
 		// a hand-carried "_ct<blueprint id>", however the numbers fall.
-		finish := parentFinish(candidates, byRarity)
 		entryID := fmt.Sprintf("%s_mkm%d%s", emit.IDStem(number), id, emit.FinishSuffix(finish))
 		cards = append(cards, correctedEntry(src, entryID, number, setCode, finish, parent, preErrataLabel,
 			emit.Links{CardmarketID: id}, cardNames, statedOn))
