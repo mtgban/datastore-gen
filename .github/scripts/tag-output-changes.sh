@@ -13,16 +13,24 @@
 # both sides of every comparison and cancels out. What is left is the
 # code's doing, which is what a tag should mark.
 #
+# Where the last range ended is kept on the remote, as the message of the
+# commit $MARKER names, and moves only once a range is measured and every
+# tag of it sent. A run that failed, or was dropped from the queue, leaves it
+# where it was, so the next one measures those commits too. The marker's
+# commits hold no file, so no credential is refused it over a workflow.
+#
 # Usage: tag-output-changes.sh <before-sha> <after-sha>
-#   before-sha  the commit already tagged; the range is exclusive of it
+#   before-sha  the commit already tagged; the range is exclusive of it. ""
+#               is where the last range ended
 #   after-sha   the tip to tag up to
 #
 # Set DRY_RUN=1 to print the tags without creating them, or PUSH_TAGS=0 to
-# create them locally without sending any.
+# create them locally without sending any; neither moves the marker.
 set -euo pipefail
 
-BEFORE=${1:?before sha required}
-AFTER=${2:?after sha required}
+BEFORE=${1?before sha required, or ""}
+AFTER=$(git rev-parse --verify "${2:?after sha required}^{commit}")
+MARKER=refs/tagged/through
 DRY_RUN=${DRY_RUN:-}
 PUSH_TAGS=${PUSH_TAGS:-1}
 WORK=$(mktemp -d)
@@ -45,11 +53,52 @@ games_touched() {
   git diff-tree --no-commit-id --name-only -r "$1" | games_in
 }
 
+is_ancestor() { git merge-base --is-ancestor "$1" "$2" 2>/dev/null; }
+
+# Where the last range ended: the marker, or, where there is none or a
+# rewritten master no longer holds its commit, the newest tagged commit.
+# Asked with ls-remote first, so a remote that does not answer fails the run
+# rather than reading as a marker nobody has set.
+THROUGH="" MARKED=""
+LISTED=$(git ls-remote origin "$MARKER")
+if [ -n "$LISTED" ]; then
+  git fetch -q origin "+$MARKER:$MARKER"
+  MARKED=$(git rev-parse "$MARKER")
+  THROUGH=$(git log -1 --format=%s "$MARKED")
+fi
+if [ -z "$THROUGH" ] || { ! is_ancestor "$THROUGH" "$AFTER" && ! is_ancestor "$AFTER" "$THROUGH"; }; then
+  tag=$(git describe --tags --match '*-v*' --abbrev=0 "$AFTER" 2>/dev/null || true)
+  THROUGH=${tag:+$(git rev-parse "$tag^{commit}")}
+  echo "no usable marker; the newest tagged commit is ${THROUGH:-none}"
+fi
+if [ -z "$BEFORE" ]; then
+  [ -n "$THROUGH" ] || { echo "no tagged commit to measure from; dispatch a range"; exit 1; }
+  BEFORE=$THROUGH
+fi
+BEFORE=$(git rev-parse --verify "$BEFORE^{commit}")
+
+# Moves the marker to AFTER where this range runs on from it. A dispatched
+# range further back, or one that starts past it, leaves it alone. Each move
+# is a commit on the last, so one made meanwhile is never overwritten.
+advance() {
+  [ -z "$DRY_RUN" ] && [ "$PUSH_TAGS" = 1 ] || return 0
+  if [ -n "$THROUGH" ]; then
+    is_ancestor "$BEFORE" "$THROUGH" && is_ancestor "$THROUGH" "$AFTER" || return 0
+  fi
+  [ -n "$MARKED" ] && [ "$THROUGH" = "$AFTER" ] && return 0
+  local empty moved
+  empty=$(git mktree </dev/null)
+  moved=$(git commit-tree "$empty" ${MARKED:+-p "$MARKED"} -m "$AFTER")
+  git push -q origin "$moved:$MARKER"
+  echo "tagged through ${AFTER:0:9}"
+}
+
 COMMITS=$(git rev-list --reverse --no-merges "$BEFORE..$AFTER")
 if [ -z "$COMMITS" ]; then
-  echo "nothing to tag: $BEFORE..$AFTER is empty"
+  echo "nothing to tag: ${BEFORE:0:9}..${AFTER:0:9} is empty"
   exit 0
 fi
+echo "measuring ${BEFORE:0:9}..${AFTER:0:9}"
 
 NEEDED=""
 for sha in $COMMITS; do
@@ -59,6 +108,7 @@ for sha in $COMMITS; do
 done
 if [ -z "${NEEDED// /}" ]; then
   echo "nothing to tag: no commit in the range touches a builder"
+  advance
   exit 0
 fi
 echo "games this range could have changed:$NEEDED"
@@ -143,7 +193,20 @@ echo "$TAGGED tags"
 # repository holds, which on a machine carrying unpushed work is a much
 # larger thing than this run decided to do. --no-force so a name already
 # taken on the remote fails loudly instead of moving under someone.
+#
+# A game's tags after one that did not go are held back with it: sent, they
+# would take the numbers past the one the next run gives the commit again.
+HELD=""
 for t in $CREATED; do
-  git push --no-force origin "refs/tags/$t"
+  g=${t%-v*}
+  if grep -qw "$g" <<<"$HELD" || ! git push --no-force origin "refs/tags/$t"; then
+    grep -qw "$g" <<<"$HELD" || HELD="$HELD $g"
+    echo "not sent: $t"
+  fi
 done
+if [ -n "$HELD" ]; then
+  echo "::error::tags of$HELD were not sent, so the next run measures this range again. A push refused for lacking the workflows permission needs the TAGGING_DEPLOY_KEY secret: a deploy key with write access."
+  exit 1
+fi
+advance
 exit 0

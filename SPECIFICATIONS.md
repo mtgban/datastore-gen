@@ -738,7 +738,13 @@ Secrets: `B2_APPLICATION_KEY_ID_DATASTORE`, `B2_APPLICATION_KEY_DATASTORE`,
 every commit, builds each touched game at the commit and at its parent on
 one catalog and one set of upstream responses, runs `datastorediff`, and
 tags the commit `<game>-vN` with the one-line difference when there is
-one. A change under `internal/`, `go.mod` or `go.sum` counts as touching
+one. A push measures from where the last finished run ended, the commit
+`refs/tagged/through` names on the remote, or from the newest tagged commit
+where nothing names one; a range that failed, or that the queue dropped, is
+in the next one's. A tag the remote refuses holds back its game's later
+ones, and fails the run. Secrets: the two bucket keys, and optionally
+`TAGGING_DEPLOY_KEY`, a deploy key with write access, for a commit whose
+workflow files are not master's. A change under `internal/`, `go.mod` or `go.sum` counts as touching
 every game. An optional object is fetched the same way as in the publish,
 pinned only when the bucket had it, and handed to a commit's build only
 when that commit's `cmd/<game>/main.go` or `internal/build/build.go` names
