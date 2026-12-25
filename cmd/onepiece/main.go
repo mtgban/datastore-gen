@@ -1176,6 +1176,60 @@ var handCarriedPrintings = []handCarried{
 	{"ST12-014", "", "PRB01", "Reprint", "", 818076, 0},
 }
 
+// promoPrint is a promo Cardmarket sells and TCGplayer does not: a prize,
+// a pack or a collaboration printing a card again under its own stamp or
+// art. It takes the card's facts from any printing of its number and is
+// sold on the promo shelf, with a picture of its own.
+type promoPrint struct {
+	// number is the card's collector number.
+	number string
+	// label names the event, spelled as the catalog spells its siblings,
+	// with " | " between two labels the build would not cut apart itself.
+	label string
+	// finish is the one it is sold in.
+	finish string
+	// image is the file of CardTrader's picture, under its blueprint's
+	// uploads; Cardmarket's host serves its own pages alone. Empty where
+	// the picture is the card's own.
+	image string
+	// cardmarket and blueprint are its products there; the id is minted
+	// from the blueprint, as handCarried's are.
+	cardmarket int
+	blueprint  int
+}
+
+// promoShelf is the set code of the catalog's promotion cards.
+const promoShelf = "OP-PR"
+
+// cardtraderUploads is where CardTrader keeps a blueprint's picture.
+const cardtraderUploads = "https://www.cardtrader.com/uploads/blueprints/image/"
+
+// promoPrints were each read off Cardmarket's picture, which shows the
+// stamp, frame or text the label names.
+var promoPrints = []promoPrint{
+	{"EB01-006", "Treasure Cup 2024 | Silver", "Foil", "show_tony-tony-chopper-treasure-cup-2024-silver-championships-promo.png", 818269, 326660},
+	// The first card set is in colour, Vol. 2 in black and white.
+	{"OP01-077", "Championship 2024 Winner Card Set", "Foil", "show_perona-championship-2024-winner-championships-promo.png", 805330, 339261},
+	{"OP01-077", "Championship 2024 Winner Card Set Vol. 2", "Foil", "show_perona-championship-2024-winner-pack-dec-jan-championships-promo.png", 805331, 339260},
+	{"OP05-102", "Championship 2024 Winner Card Set", "Foil", "show_gedatsu-championship-2024-winner-championships-promo.png", 805334, 339259},
+	{"OP05-102", "Championship 2024 Winner Card Set Vol. 2", "Foil", "show_gedatsu-championship-2024-winner-pack-dec-jan-championships-promo.png", 805335, 339189},
+	{"OP06-025", "Championship 2024 Winner Card Set", "Foil", "show_camie-championship-2024-winner-pack-dec-jan-championships-promo.png", 805338, 339217},
+	{"OP06-025", "Championship 2024 Winner Card Set Vol. 2", "Foil", "show_camie-championship-2024-winner-pack-dec-jan-championships-promo-339225.png", 805339, 339225},
+	{"OP06-092", "Championship 2024 Winner Card Set", "Foil", "show_brook-championship-2024-winner-championships-promo.png", 805342, 339258},
+	{"OP06-092", "Championship 2024 Winner Card Set Vol. 2", "Foil", "show_brook-championship-2024-winner-pack-dec-jan-championships-promo.png", 805343, 339179},
+	{"OP07-064", "Championship 2024 Winner Card Set", "Foil", "show_sanji-championship-2024-winner-championships-promo.png", 805346, 339242},
+	{"OP07-064", "Championship 2024 Winner Card Set Vol. 2", "Foil", "show_sanji-championship-2024-winner-pack-dec-jan-championships-promo.png", 805347, 339249},
+	{"OP08-020", "Championship 2024 Winner Card Set", "Foil", "show_drum-kingdom-championship-2024-winner-championships-promo.png", 805350, 339254},
+	{"OP08-020", "Championship 2024 Winner Card Set Vol. 2", "Foil", "show_drum-kingdom-championship-2024-winner-pack-dec-jan-championships-promo.png", 805351, 339257},
+	{"OP10-107", "CS 25-26 Winner Card Set 2", "Foil", "show_jewelry-bonney-cs-25-26-winner-card-set-2-championships-promo.png", 864297, 364825},
+	{"OP13-007", "Premium Card Collection Ace & Sabo & Luffy", "Foil", "show_405593-ace-sabo-luffy-premium-card-collection-ace-sabo-luffy-premium-card-collection.jpg", 901286, 405593},
+	{"OP14-069", "CS 26-27 | Champion | Trophy Card", "Foil", "show_408719-donquixote-doflamingo-championship-26-27-champion-championships-promo.webp", 904373, 408719},
+	{"OP15-108", "CS 26-27 | Regionals Season 2 | Silver", "Foil", "show_403150-nami-championship-26-27-regionals-season-2-silver-championships-promo.webp", 901285, 403150},
+	// The reprint with the full stop after [Rush]; the catalog's is without.
+	{"P-001", "Promotion Pack 2022 | Corrected Text", "Normal", "", 690375, 374656},
+	{"P-099", "OPTCG x Nike Promo", "Foil", "show_409643-monkey-d-luffy-optcg-x-nike-promo-one-piece-promos.webp", 923864, 409643},
+}
+
 // finishByRarity is the finish each set sells a rarity in, read off the
 // plain printings TCGplayer sells in one finish only, and left out where
 // they disagree: OP01's rares are foil in all 23 such products.
@@ -1259,7 +1313,7 @@ func singleEntry(s single, setCode, finish, bandaiID string) *emit.Card {
 // correctedEntry spells a printing the catalog does not sell - a corrected
 // run, a reissue - as its parent's card in every respect but the id, the
 // set it is sold on, the finish, the label and the links.
-func correctedEntry(src *emit.Card, id, number, setCode, finish, parent, label string, links emit.Links, cardNames map[string]bool, statedOn map[*emit.Card]stated) *emit.Card {
+func correctedEntry(src *emit.Card, id, number, setCode, finish string, tags []string, links emit.Links, cardNames map[string]bool, statedOn map[*emit.Card]stated) *emit.Card {
 	entry := &emit.Card{
 		ID:            id,
 		Name:          src.Name,
@@ -1274,21 +1328,14 @@ func correctedEntry(src *emit.Card, id, number, setCode, finish, parent, label s
 	}
 	// A reissue sold on a shelf that names it needs no label saying
 	// so: every card in the revision pack set is a revision pack card.
-	variant := strings.TrimSpace(parent + " " + label)
-	if variant == "" {
+	tags = slices.DeleteFunc(tags, func(tag string) bool { return tag == "" })
+	if len(tags) == 0 {
 		return entry
 	}
-	entry.Variant = variant
-	// The two the variant was joined from, not the words it was
+	// The labels the variant is joined from, not the words it is
 	// joined into: "Alternate Art" is one label and splitting the
 	// string would make it two.
-	var tags []string
-	if parent != "" {
-		tags = append(tags, parent)
-	}
-	if label != "" {
-		tags = append(tags, label)
-	}
+	entry.Variant = strings.Join(tags, " ")
 	labels, year, month, instalment, mark := promoTypesOf(src.Name, tags, cardNames)
 	entry.PromoTypes = labels
 	noteWhen(entry, statedOn, year, month, instalment, mark)
@@ -1379,13 +1426,56 @@ func carryHandPrinted(rows []handCarried, cards []*emit.Card, sets map[string]*e
 			id = fmt.Sprintf("%s_mkm%d%s", emit.IDStem(printing.number), printing.cardmarket, emit.FinishSuffix(finish))
 		}
 		cards = append(cards, correctedEntry(src, id, printing.number, setCode, finish,
-			printing.parent, printing.label, links, cardNames, statedOn))
+			[]string{printing.parent, printing.label}, links, cardNames, statedOn))
 		minted++
 	}
 	// The sets are named here as well, so a code the table spells wrong
 	// shows in a log diff and not only as a count.
 	log.Printf("hand-carried printings: %d carried, %d stood down, %d set aside %v",
 		minted, stoodDown, setAside, slices.Sorted(maps.Keys(missing)))
+	return cards
+}
+
+// carryPromoPrints adds the promos the build does not already name, and
+// returns the cards with them. A row whose number no product prints waits.
+func carryPromoPrints(rows []promoPrint, cards []*emit.Card, sets map[string]*emit.Set, carried, cardNames map[string]bool, statedOn map[*emit.Card]stated) []*emit.Card {
+	if sets[promoShelf] == nil {
+		log.Printf("promo prints: the catalog holds no %s; %d set aside", promoShelf, len(rows))
+		return cards
+	}
+	// The lowest id, so the choice does not move between runs.
+	facts := map[string]*emit.Card{}
+	for _, c := range cards {
+		if held := facts[c.Number]; c.Language == "" && (held == nil || c.ID < held.ID) {
+			facts[c.Number] = c
+		}
+	}
+	var minted int
+	for _, row := range rows {
+		src := facts[row.number]
+		if src == nil {
+			log.Printf("promo prints: nothing prints %s; %q not carried", row.number, row.label)
+			continue
+		}
+		// Cut as the catalog's own labels are, so the tags match a sibling's.
+		tags, _, _ := splitQuals(strings.Split(row.label, " | "))
+		variant := strings.Join(tags, " ")
+		key := fmt.Sprintf("%s|%s|%s|%s", src.Name, row.number, promoShelf, variant)
+		if carried[key] {
+			log.Printf("promo prints: %s %q is sold as a product now; the hand-carried one stands down", row.number, variant)
+			continue
+		}
+		carried[key] = true
+		id := fmt.Sprintf("%s_ct%d%s", emit.IDStem(row.number), row.blueprint, emit.FinishSuffix(row.finish))
+		entry := correctedEntry(src, id, row.number, promoShelf, row.finish, tags,
+			emit.Links{CardTraderID: row.blueprint, CardmarketID: row.cardmarket}, cardNames, statedOn)
+		if row.image != "" {
+			entry.Image = fmt.Sprintf("%s%d/%s", cardtraderUploads, row.blueprint, row.image)
+		}
+		cards = append(cards, entry)
+		minted++
+	}
+	log.Printf("promo prints: %d of %d carried", minted, len(rows))
 	return cards
 }
 
@@ -1542,7 +1632,7 @@ func mintFromCardmarket(path string, cards []*emit.Card, printed map[string][]*e
 		// "_mkm<product id>" cannot meet a catalog id's "_<product id>" or
 		// a hand-carried "_ct<blueprint id>", however the numbers fall.
 		entryID := fmt.Sprintf("%s_mkm%d%s", emit.IDStem(number), id, emit.FinishSuffix(finish))
-		cards = append(cards, correctedEntry(src, entryID, number, setCode, finish, parent, preErrataLabel,
+		cards = append(cards, correctedEntry(src, entryID, number, setCode, finish, []string{parent, preErrataLabel},
 			emit.Links{CardmarketID: id}, cardNames, statedOn))
 		minted++
 	}
@@ -1564,6 +1654,8 @@ var productCardmarketIDs = map[int]int{
 	623070: 821356, // Illustration Box Vol. 1 Textured Foil
 	// Crocodile ST03-001, the corrected text its TCGplayer picture shows.
 	288266: 691052,
+	// Nami OP15-108, the gold Regionals Season 2 prize beside the silver one.
+	710740: 901284,
 	// Monkey.D.Luffy P-135: both products landed on the plain row by wording.
 	697483: 888110, // OP16 Release Event
 	697484: 888111, // OP16 Release Event Winner
@@ -2278,6 +2370,7 @@ func main() {
 	// Cardmarket product of the same printing must not mint a second time.
 	carriedArt := map[string]bool{}
 	cards = carryHandPrinted(handCarriedPrintings, cards, sets, printed, carried, carriedArt, byRarity, cardNames, statedOn)
+	cards = carryPromoPrints(promoPrints, cards, sets, carried, cardNames, statedOn)
 
 	var mkmMinted int
 	cards, mkmMinted = mintFromCardmarket(*cardmarketCatalogPath, cards, printed, carried, carriedArt, byRarity, cardNames, statedOn)
