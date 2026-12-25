@@ -41,15 +41,38 @@ optional_objects() {
   esac
 }
 
-# Fetch the optional <object> of <game> to <file>. Absent is said and is not
-# an error; a listing that fails three times, or an object present but
-# failing to download or decompress, is, and leaves nothing at <file>.
+# Fetch the optional <object> of <game> to <file>, or say it is absent.
 fetch_optional() {
+  fetch_listed "$1/sealed/" "$2" "$3" || return 1
+  [ -f "$3" ] || echo "$1: no $2 in the bucket; building without it"
+}
+
+# Fetch what <game>'s build is measured against to <file>: its baseline, or
+# the published datastore where the bucket lists no baseline yet, or nothing
+# where it lists neither. Only a listing says an object is absent: a build
+# measured against nothing publishes whatever it holds and becomes the next
+# baseline, so a failed download has to fail the game.
+fetch_baseline() {
+  fetch_listed "$1/" "$1.baseline" "$2" || return 1
+  [ -f "$2" ] && return 0
+  fetch_listed "$1/" "$1" "$2" || return 1
+  if [ -f "$2" ]; then
+    echo "no baseline for $1 yet; seeding from the published datastore"
+  else
+    echo "nothing published yet for $1; building without a baseline"
+  fi
+}
+
+# Fetch <object> under the bucket's <folder/> to <file> where the listing has
+# it. Absent leaves nothing at <file> and is not an error; a listing that
+# fails three times, or an object present but failing to download or
+# decompress, is, and leaves nothing either.
+fetch_listed() {
   local listing rc try
   for try in 1 2 3; do
     rc=0
-    if listing=$(b2 ls --json "b2://$BUCKET/$1/sealed/"); then
-      jq -e --arg name "$1/sealed/$2.json.xz" 'any(.[]; .fileName == $name)' <<<"$listing" >/dev/null || rc=$?
+    if listing=$(b2 ls --json "b2://$BUCKET/$1"); then
+      jq -e --arg name "$1$2.json.xz" 'any(.[]; .fileName == $name)' <<<"$listing" >/dev/null || rc=$?
     else
       rc=100
     fi
@@ -58,15 +81,15 @@ fetch_optional() {
   done
   case $rc in
     0) ;;
-    1) echo "$1: no $2 in the bucket; building without it"; return 0 ;;
-    100) echo "$1: could not list the bucket for $2" >&2; return 1 ;;
-    *) echo "$1: could not read the bucket listing for $2" >&2; return 1 ;;
+    1) return 0 ;;
+    100) echo "$1$2: could not list the bucket for it" >&2; return 1 ;;
+    *) echo "$1$2: could not read the bucket listing for it" >&2; return 1 ;;
   esac
-  if b2 file download --no-progress "b2://$BUCKET/$1/sealed/$2.json.xz" "$3.xz" >/dev/null && xz -d "$3.xz"; then
+  if b2 file download --no-progress "b2://$BUCKET/$1$2.json.xz" "$3.xz" >/dev/null && xz -d "$3.xz"; then
     return 0
   fi
   rm -f "$3" "$3.xz"
-  echo "$1: $2 is in the bucket but did not download or decompress" >&2
+  echo "$1$2: in the bucket but did not download or decompress" >&2
   return 1
 }
 

@@ -61,3 +61,10 @@ jobs:
 
       - name: Test
         run: go test -race ./...
+
+      - name: Test the workflow scripts
+        run: |
+          for script in .github/scripts/tests/*.sh; do
+            echo "$script"
+            bash "$script"
+          done
