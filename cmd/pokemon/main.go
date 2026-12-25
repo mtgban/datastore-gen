@@ -224,13 +224,14 @@ func main() {
 				product.Name, product.ProductID)
 			continue
 		}
-		code := setCodes[product.GroupID] + year
-		if !usedCodes[code] {
+		code, claimed := worldsSets[year]
+		if !claimed {
+			code = emit.FreeSetCode(usedCodes, setCodes[product.GroupID]+year)
 			usedCodes[code] = true
+			worldsSets[year] = code
 		}
 		productSetCode[product.ProductID] = code
 		worldsYears[product.ProductID] = year
-		worldsSets[year] = code
 	}
 	if len(worldsSets) > 0 {
 		log.Printf("world championships: %d products over %d years, %d naming none",
@@ -888,12 +889,7 @@ func main() {
 	for i := range dexSets {
 		dexSetByID[dexSets[i].ID] = &dexSets[i]
 	}
-	groupCodeByDexSet := map[string]string{}
-	for groupID, dex := range joinedSets {
-		if _, taken := groupCodeByDexSet[dex.ID]; !taken {
-			groupCodeByDexSet[dex.ID] = setCodes[groupID]
-		}
-	}
+	groupCodeByDexSet := codeByDexSet(groups, joinedSets, setCodes)
 	mintedSetCode := map[string]string{}
 	// The sets minted here, so the ones the twin refusals below empty can
 	// be taken back out: a set is minted for every set a mintable card sits
@@ -910,16 +906,7 @@ func main() {
 			continue
 		}
 		dex := dexSetByID[card.Set.ID]
-		code := emit.SetCodeOf(card.Set.ID)
-		if code == "" {
-			log.Fatalf("tcgdex set %q reduces to no set code", card.Set.ID)
-		}
-		if usedCodes[code] {
-			code = code + "-DEX"
-			log.Printf("tcgdex set %s: code already taken, minted set code %s", card.Set.ID, code)
-		}
-		code = emit.FreeSetCode(usedCodes, code)
-		usedCodes[code] = true
+		code := dexSetCode(card.Set.ID, usedCodes)
 		mintedSetCode[card.Set.ID] = code
 		set := &emit.Set{Name: card.Set.ID}
 		if dex != nil {
