@@ -27,6 +27,7 @@ func TestKeptQuals(t *testing.T) {
 		{"Foil", nil},
 		{"Top Left", nil},
 		{"Set of 9", nil},
+		{"Blue", nil},
 	} {
 		if got := keptQuals(test.qual); !slices.Equal(got, test.want) {
 			t.Errorf("keptQuals(%q) = %q, want %q", test.qual, got, test.want)
