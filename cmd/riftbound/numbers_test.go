@@ -12,7 +12,7 @@ import (
 func TestNumberlessProductPublishesNoNumber(t *testing.T) {
 	buff := product("Buff // Buff (Fist Bump)", "")
 	buff.ProductID = 663004
-	card := adoptedCard(tcgplayer.Group{Abbreviation: "PR"}, "PR", buff, numberFor(buff), []string{"Foil"}, "")
+	card := adoptedCard(tcgplayer.Group{Abbreviation: "PR"}, "PR", buff, numberFor(buff), []string{"Foil"}, nil)
 	stampNumber(card)
 	if card["id"] != "pr-663004" {
 		t.Errorf("id %q, want pr-663004", card["id"])
@@ -25,7 +25,7 @@ func TestNumberlessProductPublishesNoNumber(t *testing.T) {
 
 	blank := product("Buff", " ")
 	blank.ProductID = 653117
-	card = adoptedCard(tcgplayer.Group{Abbreviation: "OGN"}, "OGN", blank, numberFor(blank), nil, "")
+	card = adoptedCard(tcgplayer.Group{Abbreviation: "OGN"}, "OGN", blank, numberFor(blank), nil, nil)
 	stampNumber(card)
 	if value, found := card["publicCode"]; found {
 		t.Errorf("a blank number published code %q, want none", value)
@@ -33,7 +33,7 @@ func TestNumberlessProductPublishesNoNumber(t *testing.T) {
 
 	numbered := product("Buff", "T01")
 	numbered.ProductID = 653117
-	card = adoptedCard(tcgplayer.Group{Abbreviation: "OGN"}, "OGN", numbered, numberFor(numbered), nil, "")
+	card = adoptedCard(tcgplayer.Group{Abbreviation: "OGN"}, "OGN", numbered, numberFor(numbered), nil, nil)
 	stampNumber(card)
 	if card["id"] != "ogn-653117" || card["publicCode"] != "OGN-T01" || card["number"] != "T01" {
 		t.Errorf("numbered as %q, code %q, number %q; want ogn-653117, OGN-T01, T01", card["id"], card["publicCode"], card["number"])

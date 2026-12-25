@@ -31,11 +31,16 @@ func TestSameCard(t *testing.T) {
 // catalog's qualifiers give it.
 func TestAdoptedCardTakesTheGalleryName(t *testing.T) {
 	alternate := product("Viktor, Leader (Alternate Art)", "246a/298")
-	card := adoptedCard(tcgplayer.Group{Abbreviation: "OGN"}, "OGN", alternate, "246a/298", nil, "Viktor")
+	card := adoptedCard(tcgplayer.Group{Abbreviation: "OGN"}, "OGN", alternate, "246a/298", nil,
+		map[string]any{"name": "Viktor", "subtitle": "Leader", "tags": map[string]any{"tags": []any{"Viktor", "Zaun"}}})
 	if card["name"] != "Viktor" || card["variant"] != "Alternate Art" {
 		t.Errorf("adopted as %q, variant %q; want Viktor, Alternate Art", card["name"], card["variant"])
 	}
-	card = adoptedCard(tcgplayer.Group{Abbreviation: "OGN"}, "OGN", alternate, "246a/298", nil, "")
+	// The subtitle holds the epithet the name lost
+	if tags, _ := card["tags"].(map[string]any); card["subtitle"] != "Leader" || len(tags) != 1 {
+		t.Errorf("adopted with subtitle %q, tags %v; want the gallery row's", card["subtitle"], card["tags"])
+	}
+	card = adoptedCard(tcgplayer.Group{Abbreviation: "OGN"}, "OGN", alternate, "246a/298", nil, nil)
 	if card["name"] != "Viktor, Leader" {
 		t.Errorf("with no gallery name adopted as %q, want the catalog's", card["name"])
 	}
