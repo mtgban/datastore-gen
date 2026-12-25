@@ -230,7 +230,8 @@ build_at() {
     name=${kv%%=*} path=${kv#*=}
     grep -qs "\"$name\"" "$BUILD/cmd/$g/main.go" "$BUILD/internal/build/build.go" && args="$args -$name $path"
   done
+  # The commit's own code runs here, which has no use for the bucket's key.
   # shellcheck disable=SC2086
-  ( cd "$BUILD" && go run "./cmd/$g" -tcg-catalog "$WORK/$g-cat.json" $args "$@" -o "$out" ) >"$out.log" 2>&1 || return 1
+  ( cd "$BUILD" && env -u B2_APPLICATION_KEY_ID -u B2_APPLICATION_KEY go run "./cmd/$g" -tcg-catalog "$WORK/$g-cat.json" $args "$@" -o "$out" ) >"$out.log" 2>&1 || return 1
   echo "$out"
 }

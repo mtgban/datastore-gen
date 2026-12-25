@@ -16,22 +16,32 @@
 # The report is markdown, written to $GITHUB_STEP_SUMMARY when it is set and
 # to stdout either way; the diffs and logs behind it are left in $OUT.
 #
-# Usage: pr-measure.sh <before-sha> <after-sha>
+# Usage: pr-measure.sh <before-sha> <after-sha> [fetch|build]
 #   before-sha  the commit the change is measured from: a pull request's
 #               merge base, so master's own commits since are not counted
 #   after-sha   the commit measured
+#   fetch       only fetch the inputs, to $INPUTS, which needs the bucket's
+#               key and runs none of the change's code
+#   build       only build and compare, on what a fetch left in $INPUTS,
+#               which needs no key. Without either, both, in a directory
+#               of this run's own
 set -euo pipefail
 
 # Full ids: the builds are named by an id's first twelve characters, and a
 # revision like "<sha>^" would name both ends alike.
 BEFORE=$(git rev-parse --verify "${1:?before sha required}^{commit}")
 AFTER=$(git rev-parse --verify "${2:?after sha required}^{commit}")
+PHASE=${3:-all}
+case "$PHASE" in
+  all) WORK=$(mktemp -d) ;;
+  fetch|build) WORK=${INPUTS:?a directory for the inputs required}; mkdir -p "$WORK" ;;
+  *) echo "unknown phase: $PHASE" >&2; exit 2 ;;
+esac
 OUT=${OUT:-$PWD/measure-out}
-WORK=$(mktemp -d)
 BUILD="$WORK/build"
 cleanup() {
   git worktree remove --force "$BUILD" 2>/dev/null || true
-  rm -rf "$WORK"
+  [ "$PHASE" != all ] || rm -rf "$WORK"
 }
 trap cleanup EXIT
 mkdir -p "$OUT"
@@ -41,18 +51,25 @@ source "$(dirname "$0")/games.sh"
 
 GAMES_TOUCHED=$(git diff --name-only "$BEFORE" "$AFTER" | games_in)
 if [ -z "${GAMES_TOUCHED// /}" ]; then
+  # Said in the summary once, by the build, where the phases run apart.
+  [ "$PHASE" != fetch ] || GITHUB_STEP_SUMMARY=/dev/null
   echo "No builder is reached by this change." | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
   exit 0
 fi
 
-echo "::group::fetching inputs"
-# shellcheck disable=SC2086 # one game per word
-fetch_inputs $GAMES_TOUCHED
-for g in $GAMES_TOUCHED; do
-  b2 file download --no-progress "b2://mtgban-datastore/$g/$g.baseline.json.xz" "$WORK/$g-baseline.json.xz" >/dev/null &&
-    xz -d "$WORK/$g-baseline.json.xz" || echo "no baseline for $g"
-done
-echo "::endgroup::"
+if [ "$PHASE" != build ]; then
+  echo "::group::fetching inputs"
+  # shellcheck disable=SC2086 # one game per word
+  fetch_inputs $GAMES_TOUCHED
+  for g in $GAMES_TOUCHED; do
+    b2 file download --no-progress "b2://mtgban-datastore/$g/$g.baseline.json.xz" "$WORK/$g-baseline.json.xz" >/dev/null &&
+      xz -d "$WORK/$g-baseline.json.xz" || echo "no baseline for $g"
+  done
+  echo "::endgroup::"
+  [ "$PHASE" = all ] || exit 0
+  # Everything below compiles or runs the change's code.
+  unset B2_APPLICATION_KEY_ID B2_APPLICATION_KEY
+fi
 
 go build -o "$WORK/datastorediff" ./cmd/datastorediff
 git worktree add -q --detach "$BUILD" "$AFTER"

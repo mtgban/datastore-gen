@@ -61,16 +61,13 @@ jobs:
       - name: Install b2
         run: pipx install b2
 
-      - name: Measure
+      - name: Work out the range
+        id: range
         env:
-          B2_APPLICATION_KEY_ID: ${{ secrets.B2_APPLICATION_KEY_ID_DATASTORE }}
-          B2_APPLICATION_KEY: ${{ secrets.B2_APPLICATION_KEY_DATASTORE }}
           BEFORE_INPUT: ${{ inputs.before }}
           AFTER_INPUT: ${{ inputs.after }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          GOMTGBAN: ${{ github.workspace }}/go-mtgban
-          OUT: ${{ github.workspace }}/measure-out
         run: |
           if [ -n "${BEFORE_INPUT:-}" ]; then
             before=$BEFORE_INPUT after=$AFTER_INPUT
@@ -80,7 +77,31 @@ jobs:
             after=$HEAD_SHA
             before=$(git merge-base "$BASE_SHA" "$HEAD_SHA")
           fi
-          .github/scripts/pr-measure.sh "$before" "$after"
+          {
+            echo "before=$before"
+            echo "after=$after"
+          } >> "$GITHUB_OUTPUT"
+
+      # The bucket's key can write what the site serves, so the step that has
+      # it builds nothing: the change's own code, a dependency bump nobody has
+      # reviewed included, runs in the step after, which does not have it.
+      - name: Fetch the inputs
+        env:
+          B2_APPLICATION_KEY_ID: ${{ secrets.B2_APPLICATION_KEY_ID_DATASTORE }}
+          B2_APPLICATION_KEY: ${{ secrets.B2_APPLICATION_KEY_DATASTORE }}
+          BEFORE: ${{ steps.range.outputs.before }}
+          AFTER: ${{ steps.range.outputs.after }}
+          INPUTS: ${{ runner.temp }}/measure-inputs
+        run: .github/scripts/pr-measure.sh "$BEFORE" "$AFTER" fetch
+
+      - name: Measure
+        env:
+          BEFORE: ${{ steps.range.outputs.before }}
+          AFTER: ${{ steps.range.outputs.after }}
+          INPUTS: ${{ runner.temp }}/measure-inputs
+          GOMTGBAN: ${{ github.workspace }}/go-mtgban
+          OUT: ${{ github.workspace }}/measure-out
+        run: .github/scripts/pr-measure.sh "$BEFORE" "$AFTER" build
 
       - name: Keep the diffs and logs
         if: always()
