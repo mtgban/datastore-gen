@@ -107,16 +107,11 @@ type handCarried struct {
 	// number is the card's collector number, and names the printing this
 	// entry reads its name, type, color and rarity from.
 	number string
-	// label is the promotional product the printing was handed out in,
-	// spelled as the catalog spells the ones it does sell. It becomes the
-	// entry's variant, which is what tells this printing from the ordinary
-	// card sharing its number.
+	// label is the promotional product the printing was handed out in, as
+	// gcg-api spells it, which the build checks upstream still says. It
+	// becomes the entry's variant, which is what tells this printing from
+	// the ordinary card sharing its number.
 	label string
-	// source is gcg-api's own spelling of the same product. The two differ
-	// - upstream writes "Premium Card Collection 02" where the catalog
-	// writes "Premium Card Collection" - so the row carries both and the
-	// build checks that upstream still says it.
-	source string
 	// finish is the printing TCGplayer would sell it under, read off what
 	// it does sell of the same family: every Premium Card Collection
 	// single in the catalog is Holofoil, as are 199 of the 202 cards in
@@ -129,25 +124,116 @@ type handCarried struct {
 // in a promotional product. Without them a listing of one resolves to the
 // ordinary card at the same number and is published at its identity.
 var handCarriedPrintings = []handCarried{
-	{number: "GD01-073", label: "Premium Card Collection 02", source: "Premium Card Collection 02", finish: "Holofoil"},
-	{number: "GD03-101", label: "Premium Card Collection 02", source: "Premium Card Collection 02", finish: "Holofoil"},
-	{number: "GD04-063", label: "Premium Card Collection 02", source: "Premium Card Collection 02", finish: "Holofoil"},
-	{number: "GD05-110", label: "Premium Card Collection 02", source: "Premium Card Collection 02", finish: "Holofoil"},
-	{number: "GD05-114", label: "Premium Card Collection 02", source: "Premium Card Collection 02", finish: "Holofoil"},
-	{number: "ST03-006", label: "Premium Card Collection 02", source: "Premium Card Collection 02", finish: "Holofoil"},
-	{number: "ST04-012", label: "1st Anniversary Event Pack", source: "1st Anniversary Event Pack", finish: "Holofoil"},
-	// Not an event pack, whatever a storefront files it beside. gcg-api
-	// knows the phrase "1st Anniversary Event Pack" and spends it on two
-	// cards, ST04-012 above and EXBP-028; for this one it writes a prize
-	// instead. A source that had the word and chose another is naming a
-	// second printing, not the same one twice.
-	{number: "GD01-100", label: "Serial Numbered Card Challenge Upper Ranks Prize", source: "Serial Numbered Card Challenge Upper Ranks Prize", finish: "Holofoil"},
+	{number: "GD01-073", label: "Premium Card Collection 02", finish: "Holofoil"},
+	{number: "GD03-101", label: "Premium Card Collection 02", finish: "Holofoil"},
+	{number: "GD04-063", label: "Premium Card Collection 02", finish: "Holofoil"},
+	{number: "GD05-110", label: "Premium Card Collection 02", finish: "Holofoil"},
+	{number: "GD05-114", label: "Premium Card Collection 02", finish: "Holofoil"},
+	{number: "ST03-006", label: "Premium Card Collection 02", finish: "Holofoil"},
+	{number: "ST04-012", label: "1st Anniversary Event Pack", finish: "Holofoil"},
+	// gcg-api's one promotional Uncommon at this number, whatever event a
+	// storefront files it beside.
+	{number: "GD01-100", label: "Serial Numbered Card Challenge Upper Ranks Prize", finish: "Holofoil"},
 }
 
 // promoSetCode is the set the catalog files a promotional reprint under,
 // and so where a hand-carried one belongs: the printings TCGplayer does
 // sell of this kind are all filed there.
 const promoSetCode = "GCG-PR"
+
+// carryByHand is the entries the hand-carried rows add beside the cards the
+// build already has, and how many rows stood down for a product the catalog
+// sells. A row gcg-api no longer agrees with is reported rather than
+// carried: the alternative is a printing asserted on nobody's authority.
+//
+// A row stands down on its own label, or where the promotional set sells
+// its number at its rarity and the catalog sells as many printings of the
+// two as gcg-api lists, whatever it calls them: the catalog's "1st
+// Anniversary Event" is gcg-api's "1st Anniversary Event Pack".
+func carryByHand(rows []handCarried, sets map[string]*emit.Set, cards []*emit.Card, upstream []gcgCard) (carried []*emit.Card, stoodDown int) {
+	if _, known := sets[promoSetCode]; !known {
+		log.Printf("hand-carried: set %s holds no product here; its %d promotional reprints are not carried",
+			promoSetCode, len(rows))
+		return nil, 0
+	}
+	type printing struct{ number, rarity string }
+	type shelf struct{ setCode, variant string }
+	byNumber := map[string][]*emit.Card{}
+	sold := map[printing]map[shelf]bool{}
+	for _, e := range cards {
+		byNumber[e.Number] = append(byNumber[e.Number], e)
+		if e.ExternalLinks.TCGPlayerID == 0 {
+			continue
+		}
+		key := printing{e.Number, e.Rarity}
+		if sold[key] == nil {
+			sold[key] = map[shelf]bool{}
+		}
+		sold[key][shelf{e.SetCode, e.Variant}] = true
+	}
+	type origin struct{ number, source string }
+	rarityFrom := map[origin]string{}
+	listed := map[printing]int{}
+	for _, u := range upstream {
+		rarity, _ := spellRarity(u.Rarity)
+		listed[printing{u.Number, rarity}]++
+		if u.Source != "" {
+			rarityFrom[origin{u.Number, u.Source}] = rarity
+		}
+	}
+
+	for _, row := range rows {
+		rarity, says := rarityFrom[origin{row.number, row.label}]
+		if !says {
+			log.Printf("hand-carried: gcg-api no longer says %s came in %q; not carried",
+				row.number, row.label)
+			continue
+		}
+		key := printing{row.number, rarity}
+		var promoted, labelled bool
+		for s := range sold[key] {
+			promoted = promoted || s.setCode == promoSetCode
+		}
+		// The ordinary card at this number is what the entry reads its
+		// name and printed details from; a promotional reprint is that
+		// card handed out again, not a card of its own.
+		var base *emit.Card
+		for _, e := range byNumber[row.number] {
+			labelled = labelled || e.SetCode == promoSetCode && e.Variant == row.label
+			if base == nil && e.Variant == "" {
+				base = e
+			}
+		}
+		if labelled || promoted && len(sold[key]) >= listed[key] {
+			log.Printf("hand-carried: %s %q is sold as a product now; the hand-carried one stands down",
+				row.number, row.label)
+			stoodDown++
+			continue
+		}
+		if base == nil {
+			log.Printf("hand-carried: %s names no plain printing to read from; not carried", row.number)
+			continue
+		}
+		id := emit.IDStem(row.number + "-" + row.label)
+		if id == "" {
+			log.Printf("hand-carried: %s %q mints no usable id; not carried", row.number, row.label)
+			continue
+		}
+		carried = append(carried, &emit.Card{
+			ID:         id + emit.FinishSuffix(row.finish),
+			Name:       base.Name,
+			SetCode:    promoSetCode,
+			Number:     row.number,
+			Rarity:     base.Rarity,
+			Finish:     row.finish,
+			Variant:    row.label,
+			PromoTypes: promoTypesOf([]string{row.label}),
+			Type:       base.Type,
+			Color:      base.Color,
+		})
+	}
+	return carried, stoodDown
+}
 
 // tcgSingles are the product types single cards are filed under, as the
 // catalog names them for this game; everything else is sealed by exclusion.
@@ -814,86 +900,10 @@ func main() {
 	// The promotional reprints a storefront sells and TCGplayer does not.
 	// They share a collector number with the ordinary card, so the mint
 	// above never reaches them: it fires on a number nothing carries.
-	//
-	// Each row stands down the moment the catalog sells the printing. What
-	// the build already names it leaves alone - the test is the identity
-	// and not the number, since the whole point of these is to sit beside
-	// an entry at the same number - and the real product wins, prices and
-	// artwork and all.
-	carriedIdentity := map[string]bool{}
-	plainByNumber := map[string][]*emit.Card{}
-	for _, e := range cards {
-		carriedIdentity[e.Number+"|"+e.SetCode+"|"+e.Variant] = true
-		if e.Number != "" {
-			plainByNumber[e.Number] = append(plainByNumber[e.Number], e)
-		}
-	}
-	upstreamSource := map[string]map[string]bool{}
-	for _, u := range upstream {
-		if u.Number == "" || u.Source == "" {
-			continue
-		}
-		if upstreamSource[u.Number] == nil {
-			upstreamSource[u.Number] = map[string]bool{}
-		}
-		upstreamSource[u.Number][u.Source] = true
-	}
-
-	var handCarriedCount, stoodDown int
-	if _, known := sets[promoSetCode]; !known && len(handCarriedPrintings) > 0 {
-		log.Fatalf("hand-carried: set %s holds no product here; refusing to file promotional reprints nowhere", promoSetCode)
-	}
-	for _, printing := range handCarriedPrintings {
-		// Upstream is what says the printing exists. A row it no longer
-		// agrees with is reported rather than carried: the alternative is
-		// a printing this build asserts on nobody's authority.
-		if !upstreamSource[printing.number][printing.source] {
-			log.Printf("hand-carried: gcg-api no longer says %s came in %q; not carried",
-				printing.number, printing.source)
-			continue
-		}
-		if carriedIdentity[printing.number+"|"+promoSetCode+"|"+printing.label] {
-			log.Printf("hand-carried: %s %q is sold as a product now; the hand-carried one stands down",
-				printing.number, printing.label)
-			stoodDown++
-			continue
-		}
-		// The ordinary card at this number is what the entry reads its
-		// name and printed details from; a promotional reprint is that
-		// card handed out again, not a card of its own.
-		var base *emit.Card
-		for _, e := range plainByNumber[printing.number] {
-			if e.Variant == "" {
-				base = e
-				break
-			}
-		}
-		if base == nil {
-			log.Printf("hand-carried: %s names no plain printing to read from; not carried", printing.number)
-			continue
-		}
-		id := emit.IDStem(printing.number + "-" + printing.label)
-		if id == "" || carriedIdentity[printing.number+"|"+promoSetCode+"|"+printing.label] {
-			log.Printf("hand-carried: %s %q mints no usable id; not carried", printing.number, printing.label)
-			continue
-		}
-		carriedIdentity[printing.number+"|"+promoSetCode+"|"+printing.label] = true
-		cards = append(cards, &emit.Card{
-			ID:         id + emit.FinishSuffix(printing.finish),
-			Name:       base.Name,
-			SetCode:    promoSetCode,
-			Number:     printing.number,
-			Rarity:     base.Rarity,
-			Finish:     printing.finish,
-			Variant:    printing.label,
-			PromoTypes: promoTypesOf([]string{printing.label}),
-			Type:       base.Type,
-			Color:      base.Color,
-		})
-		handCarriedCount++
-	}
+	reprints, stoodDown := carryByHand(handCarriedPrintings, sets, cards, upstream)
+	cards = append(cards, reprints...)
 	log.Printf("hand-carried: %d promotional reprints carried, %d stood down for a product the catalog now sells",
-		handCarriedCount, stoodDown)
+		len(reprints), stoodDown)
 
 	// The direction nothing else counts: an upstream card this datastore
 	// does not hold would be invisible, since the coverage invariant only
