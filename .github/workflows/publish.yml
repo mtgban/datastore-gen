@@ -156,20 +156,9 @@ jobs:
           #
           # A game whose baseline has not been written yet falls back to the
           # published datastore, which seeds it; a game with nothing
-          # published at all has neither, and that is not an error - it
-          # builds without a baseline the one time there is none to have.
-          if b2 file download --no-progress \
-            b2://mtgban-datastore/${{ matrix.game }}/${{ matrix.game }}.baseline.json.xz \
-            previous.json.xz; then
-            xz -d previous.json.xz
-          elif b2 file download --no-progress \
-            b2://mtgban-datastore/${{ matrix.game }}/${{ matrix.game }}.json.xz \
-            previous.json.xz; then
-            echo "no baseline for ${{ matrix.game }} yet; seeding from the published datastore"
-            xz -d previous.json.xz
-          else
-            echo "nothing published yet for ${{ matrix.game }}; building without a baseline"
-          fi
+          # published at all builds without one. Either is what the bucket
+          # lists, never what a download failed to bring.
+          fetch_baseline "$GAME" previous.json
 
           # The last responses a build fetched live from the upstreams this
           # game caches, so a run that cannot reach one builds on them
