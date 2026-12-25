@@ -3,12 +3,12 @@
 `cmd/yugioh` mints the European first-print run of eleven early sets
 whose catalog listing is the North American run only - LOB, MRD, MRL,
 PSV, LON, SDY, SDK, DOR, PCY, TP1 and DL1 - plus three cards with no
-North American printing to join to at all. YGOPRODeck's `cardsets.php`
-names each run by a `<PREFIX>-E###` code; this build joins it to the
-catalog's North American printing of the same card, labels it "European"
-and adds it, once per print run its North American sibling sells.
-Cardmarket sells these prints as products of their own, which would
-otherwise have no printing to land on.
+North American printing to join to at all. The `card_sets` of
+YGOPRODeck's `cardinfo.php` name each print by a `<PREFIX>-E###` code;
+this build joins it to the catalog's North American printing of the same
+card, labels it "European" and adds it, once per print run its North
+American sibling sells. Cardmarket sells these prints as products of
+their own, which would otherwise have no printing to land on.
 
 ## What is minted, and what is not
 
@@ -30,7 +30,7 @@ not itself a published one. Each of those is logged and the candidate is
 skipped, not fatal - one bad upstream row must not take Yu-Gi-Oh off the
 build.
 
-Every prefix in one fetch of YGOPRODeck's `cardsets.php`/`cardinfo.php`:
+Every prefix in one fetch of YGOPRODeck's `cardinfo.php`:
 
 | prefix | candidates | minted | rows | already priced | not a plain sibling |
 |---|---|---|---|---|---|
@@ -123,7 +123,7 @@ A plain minted `LON-E044` would collide with `LON-044` at every vendor
 that sends a bare collector number or a rarity alone. The label is
 `variant: "European"` plus `promoTypes: ["european"]`, appended after
 `foldPromoTypes` runs so the fold cannot rewrite it back into a promo
-type of its own. `mtgmatcher/yugioh`'s `tierByVariant` (go-mtgban,
+type of its own. `matcher/yugioh`'s `tierByVariant` (go-mtgban,
 unchanged by this work) files a labelled row under `variants` and
 answers a plain listing from `base` alone - which is why the North
 American sibling has to stay a plain row itself: a sibling that already
@@ -183,11 +183,12 @@ American row to a European one.
 
 ## The identity guard
 
-`validate` accepts a card with no `tcgplayerProductId` only when its number is
-shaped `<PREFIX>-E###` and it carries a `konamiId` - the exact shape
-`mintEuropeanPrints` emits. A minted row with no `identifiers` (no `konamiId`)
-is refused, `missing identity`; so is a priced row with `tcgplayerProductId`
-zeroed. The shared-identity check keys a minted row on its number, not
+`validationRules` accepts a card with no `tcgplayerProductId` in two shapes: a
+number shaped `<PREFIX>-E###` with a `konamiId`, which is what
+`mintEuropeanPrints` emits, or a `cardmarketId`, which is what
+`mintCardmarketPrints` emits. The build drops any other (`dropUnsold`) before
+encoding, so a row with neither is refused, `missing identity`, only where that
+drop failed. The shared-identity check keys a minted row on its number, not
 product 0: the runs of one European first print pass as one product's, the
 way a priced product's runs do, and two European first prints of one set are
 never folded into "the same card twice".
