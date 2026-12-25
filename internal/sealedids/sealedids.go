@@ -1,6 +1,7 @@
 // Package sealedids reads the store ids mtgban/non-mtg-sealed lists for a
 // game's sealed products: set code, then product name, then the product's
-// identifiers by go-mtgban's names, every one a string.
+// identifiers by go-mtgban's names, every one a string. It passes over the
+// "ignored" section, the store products that are not ours.
 package sealedids
 
 import (
@@ -19,6 +20,10 @@ import (
 // TCGplayer is the identifier naming the product TCGplayer sells; a
 // product without one is a product TCGplayer does not sell.
 const TCGplayer = "tcgplayerProductId"
+
+// ignored is the key, beside the set codes, of the store products
+// non-mtg-sealed settled as not ours. go-mtgban's scrapers read it.
+const ignored = "ignored"
 
 // IsStore is whether name is a store id's, which is any name but
 // TCGplayer's: non-mtg-sealed decides which stores there are, and refuses a
@@ -70,6 +75,9 @@ func Read(path string) (*IDs, error) {
 	ids := &IDs{stores: map[int]map[string]string{}, asked: map[int]bool{}}
 	owner := map[int]string{}
 	for _, code := range slices.Sorted(maps.Keys(sets)) {
+		if code == ignored {
+			continue
+		}
 		if code == "" {
 			return nil, fmt.Errorf("%s: an empty set code", path)
 		}
