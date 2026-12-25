@@ -3,9 +3,11 @@ package vocabulary
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/mtgban/datastore-gen/internal/emit"
@@ -71,6 +73,25 @@ func TestFitSetsAsideWhatCheckRefuses(t *testing.T) {
 		if tokens, listed := want[printing.ID]; listed && !slices.Equal(printing.PromoTypes, tokens) {
 			t.Errorf("%s keeps %q, want %q", printing.ID, printing.PromoTypes, tokens)
 		}
+	}
+}
+
+// TestFitKeepsTheDeclaredOrder pins that taking a token off moves no other
+// byte: the keys keep the order the builder declares, numbers and escapes
+// their spelling, and a list left empty goes with its key.
+func TestFitKeepsTheDeclaredOrder(t *testing.T) {
+	const before = `{"meta":{"date":"2026-10-01","version":"1"},"data":{"game":"test",` +
+		`"sets":{"B":{"name":"B \u0026 \"C\"","baseSetSize":1.50},"A":{"name":"A","tags":[],"none":null}},"cards":[` +
+		`{"id":"2","rarity":"Rare","promoTypes":["stamped"%s],"finish":"Foil","even":true},` +
+		`{"id":"1","promoTypes":[%s],"finish":"Foil","printings":[{"id":"1_f","finish":"Foil"}]}],"sealed":[]}}` + "\n"
+	encoded := fmt.Sprintf(before, `,"rare"`, `"foil"`)
+	want := strings.Replace(fmt.Sprintf(before, ``, ``), `"promoTypes":[],`, ``, 1)
+	fitted, setAside, err := Fit([]byte(encoded))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(setAside) != 2 || string(fitted) != want {
+		t.Errorf("set aside %q, fitted\n%swant\n%s", setAside, fitted, want)
 	}
 }
 
