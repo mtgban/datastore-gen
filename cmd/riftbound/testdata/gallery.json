@@ -4,7 +4,7 @@
    "blades": [
     {
      "type": "riftboundCardGallery",
-     "sets": {"items":[{"id":"UNL","name":"Unleashed","collectorNumberMax":219}]},
+     "sets": {"items":[{"id":"LGC","name":"Legacy","collectorNumberMax":239},{"id":"UNL","name":"Unleashed","collectorNumberMax":219}]},
      "cards": {
       "items": [
        {"id":"unl-131-219","collectorNumber":131,"name":"Abandon","set":{"label":"Card Set","value":{"id":"UNL","label":"Unleashed"}},"publicCode":"UNL-131/219","rarity":{"label":"Rarity","value":{"id":"uncommon","label":"Uncommon"}},"domain":{"label":"Domain","values":[{"id":"chaos","label":"Chaos"}]},"cardImage":{"type":"image","url":"https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/89929cfa4417c99576477793529c6808af145919-744x1039.png?accountingTag=RB"},"orientation":"portrait","cardType":{"label":"Card Type","type":[{"id":"spell","label":"Spell"}]},"energy":{"label":"Energy","value":{"id":2,"label":"2"}},"illustrator":{"label":"Artist","values":[{"id":"kudosproductions","label":"Kudos Productions"}]}},
