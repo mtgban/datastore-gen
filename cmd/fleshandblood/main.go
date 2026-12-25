@@ -46,9 +46,9 @@
 // a set of promos the dataset gives no date takes the date of the
 // catalog's running promo series (promoSeriesDate).
 // The finishes are the ones the dataset's edition and foiling name; a pair
-// TCGplayer has no printing for — the Gold Cold Foils, the Alpha edition —
-// mints no entry of its own, and a card whose every row wears one still
-// gets its plain entry so the card exists.
+// TCGplayer has no printing for — the Alpha edition — mints no entry of its
+// own, and a card whose every row wears one still gets its plain entry so the
+// card exists.
 //
 // Every product the catalog types as a card becomes an entry, and validate
 // refuses a build that left one out: a shape nobody has seen yet stops the
@@ -170,13 +170,15 @@ var fabRarity = map[string]string{
 // fabFinish maps a dataset row's edition and foiling to the printing name
 // TCGplayer would sell it under, which is the finish vocabulary this
 // datastore's ids are suffixed from. The pairs it does not name are the
-// ones TCGplayer has no printing for - the Gold Cold Foils, the Alpha
-// edition - and a row wearing one is not a price point this scheme can
-// spell, so it mints no entry of its own.
+// ones TCGplayer has no printing for - the Alpha edition - and a row wearing
+// one is not a price point this scheme can spell, so it mints no entry of its
+// own. A Gold Cold Foil is a Cold Foil labelled "Golden": all 130 the dataset
+// maps to a product are sold as a cold foil, 123 of them under that label.
 var fabFinish = map[string]string{
 	"N|S": "Normal",
 	"N|R": "Rainbow Foil",
 	"N|C": "Cold Foil",
+	"N|G": "Cold Foil",
 	"F|S": "1st Edition Normal",
 	"F|R": "1st Edition Rainbow Foil",
 	"F|C": "1st Edition Cold Foil",
@@ -1213,48 +1215,10 @@ func main() {
 	var mintedCards, unspellable int
 	for _, number := range mintableOrder {
 		rows := mintable[number]
-		row := rows[0]
-		code := mintedSetCode[emit.SetCodeOf(row.SetID)]
-		rarity := fabRarity[row.Rarity]
-		if rarity == "" && row.Rarity != "" {
-			log.Printf("dataset rarity %q on %s is not one this datastore spells", row.Rarity, row.ID)
-		}
-
-		var finishes []string
-		for _, r := range rows {
-			finish, known := fabFinish[r.Edition+"|"+r.Foiling]
-			if !known {
-				unspellable++
-				continue
-			}
-			if !slices.Contains(finishes, finish) {
-				finishes = append(finishes, finish)
-			}
-		}
-		if len(finishes) == 0 {
-			finishes = []string{emit.PlainPrinting(&catalog)}
-		}
-		// The same display order the emitted entries are ranked by.
-		sort.SliceStable(finishes, func(i, j int) bool {
-			if ri, rj := displayOrder[finishes[i]], displayOrder[finishes[j]]; ri != rj {
-				return ri < rj
-			}
-			return finishes[i] < finishes[j]
-		})
-
-		for _, finish := range finishes {
-			cards = append(cards, &emit.Card{
-				ID:            emit.IDStem(number) + emit.FinishSuffix(finish),
-				Name:          row.Name,
-				SetCode:       code,
-				Number:        emit.QueryNumber(row.ID),
-				Rarity:        rarity,
-				Finish:        finish,
-				Image:         row.ImageURL,
-				ExternalLinks: emit.Links{FabID: row.ID},
-			})
-			mintedCards++
-		}
+		entries, unspelled := mintedEntries(rows, mintedSetCode[emit.SetCodeOf(rows[0].SetID)], emit.PlainPrinting(&catalog), displayOrder)
+		cards = append(cards, entries...)
+		mintedCards += len(entries)
+		unspellable += unspelled
 	}
 	if mintedCards > 0 {
 		log.Printf("minted: %d entries over %d collector numbers the catalog has no product for (%d rows wear a finish this scheme cannot spell)",
@@ -1301,6 +1265,68 @@ func main() {
 // its number blind to the zeros the catalog pads one with, and its name.
 func twinKey(setCode, number, name string) string {
 	return setCode + "|" + foldPadding(number) + "|" + strings.ToLower(name)
+}
+
+// goldenLabel is what the catalog calls a Gold Cold Foil.
+const goldenLabel = "Golden"
+
+// mintedEntries are the entries of one collector number the catalog has no
+// product for, one per finish its rows name, and how many of the rows name a
+// finish the catalog does not have. A number whose every row names one still
+// gets its plain entry.
+func mintedEntries(rows []fabRow, setCode, plain string, displayOrder map[string]int) ([]*emit.Card, int) {
+	row := rows[0]
+	rarity := fabRarity[row.Rarity]
+	if rarity == "" && row.Rarity != "" {
+		log.Printf("dataset rarity %q on %s is not one this datastore spells", row.Rarity, row.ID)
+	}
+
+	var finishes []string
+	var unspellable int
+	// A finish is golden where every row of it is.
+	golden := map[string]bool{}
+	for _, r := range rows {
+		finish, known := fabFinish[r.Edition+"|"+r.Foiling]
+		if !known {
+			unspellable++
+			continue
+		}
+		if !slices.Contains(finishes, finish) {
+			finishes = append(finishes, finish)
+			golden[finish] = true
+		}
+		golden[finish] = golden[finish] && r.Foiling == "G"
+	}
+	if len(finishes) == 0 {
+		finishes = []string{plain}
+	}
+	// The same display order the emitted entries are ranked by.
+	sort.SliceStable(finishes, func(i, j int) bool {
+		if ri, rj := displayOrder[finishes[i]], displayOrder[finishes[j]]; ri != rj {
+			return ri < rj
+		}
+		return finishes[i] < finishes[j]
+	})
+
+	var entries []*emit.Card
+	for _, finish := range finishes {
+		entry := &emit.Card{
+			ID:            emit.IDStem(emit.QueryNumber(row.ID)) + emit.FinishSuffix(finish),
+			Name:          row.Name,
+			SetCode:       setCode,
+			Number:        emit.QueryNumber(row.ID),
+			Rarity:        rarity,
+			Finish:        finish,
+			Image:         row.ImageURL,
+			ExternalLinks: emit.Links{FabID: row.ID},
+		}
+		if golden[finish] {
+			entry.Variant = goldenLabel
+			entry.PromoTypes = emit.Lowered([]string{goldenLabel})
+		}
+		entries = append(entries, entry)
+	}
+	return entries, unspellable
 }
 
 // dropMintedTwins drops a minted entry that is a priced card a second time,

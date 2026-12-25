@@ -22,7 +22,7 @@ type cardmarketPrint struct {
 // golden, extended and plain spell the kinds of promo the table holds the way
 // TCGplayer's rows of that kind are spelled.
 func golden(name, number string) cardmarketPrint {
-	return cardmarketPrint{name: name, setCode: "PR", number: number, finish: "Cold Foil", rarity: "Promo", variant: "Golden"}
+	return cardmarketPrint{name: name, setCode: "PR", number: number, finish: "Cold Foil", rarity: "Promo", variant: goldenLabel}
 }
 
 func extended(name, number, finish, pitch string) cardmarketPrint {
