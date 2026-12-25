@@ -269,7 +269,6 @@ var donSubjects = handtable.New("donSubjects", map[string]bool{
 	"dragon":                    true,
 	"elbaph luffy":              true,
 	"enel lightning":            true,
-	"eustass \"captain\" kid":   true,
 	"gear 4 luffy":              true,
 	"gear 5":                    true,
 	"gear5 luffy":               true,
@@ -1643,17 +1642,6 @@ func packKey(s string) string {
 	return strings.ReplaceAll(emit.SetCodeOf(s), "-", "")
 }
 
-// packLabels names the pack Bandai labels differently from the group
-// TCGplayer files the same cards under: the fourteenth booster shipped with
-// the fourth extra booster and the list labels the one pack "OP14-EB04"
-// where the catalog groups them apart, and the catalog files both Heroines
-// Editions under one group where the list labels the first "EB-03". A row
-// is used while a pack carries its label and none carries the group's own.
-var packLabels = handtable.New("packLabels", map[string]string{
-	"OP14":     "OP14-EB04",
-	"EB-03-04": "EB-03",
-})
-
 // isReprint reports whether a product is the reprint printing of its
 // number, which Bandai suffixes _rN where every other variant is _pN.
 func isReprint(s *single) bool {
@@ -1665,12 +1653,8 @@ func isReprint(s *single) bool {
 	return false
 }
 
-// groupKey is a catalog group's set code the way a pack label spells it,
-// through packLabels where the two sources spell one set two ways.
+// groupKey is a catalog group's set code the way a pack label spells it.
 func groupKey(group tcgplayer.Group) string {
-	if label, aliased := packLabels.Rows()[group.Abbreviation]; aliased {
-		return packKey(label)
-	}
 	return packKey(group.Abbreviation)
 }
 
@@ -1764,16 +1748,9 @@ func main() {
 	// abbreviation would spell it. A pack Bandai gives no label - the two
 	// promotional ones - maps to nothing and pins nothing.
 	packSet := map[string]string{}
-	packKeys := map[string]bool{}
 	for id, pack := range packs {
 		if key := packKey(pack.TitleParts.Label); key != "" {
 			packSet[id] = key
-			packKeys[key] = true
-		}
-	}
-	for abbreviation, label := range packLabels.Rows() {
-		if packKeys[packKey(label)] && !packKeys[packKey(abbreviation)] {
-			packLabels.Use(abbreviation)
 		}
 	}
 
