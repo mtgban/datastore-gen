@@ -213,17 +213,25 @@ func normalizeName(name string) string {
 
 // rarityShorthand spells out the abbreviations TCGplayer decorates
 // product names with; each is honored only when the expansion matches the
-// product's own Rarity, so a wrong or drifting entry cannot misfold.
+// product's own Rarity, so a wrong or drifting entry cannot misfold. They
+// are keyed as normRarity spells them.
 var rarityShorthand = map[string]string{
-	"UR":  "Ultra Rare",
-	"UTR": "Ultimate Rare",
-	"SR":  "Super Rare",
-	"CR":  "Collector's Rare",
-	"PSR": "Prismatic Secret Rare",
-	"PUR": "Prismatic Ultimate Rare",
-	"PCR": "Prismatic Collector's Rare",
-	"EUR": "Emblazoned Ultra Rare",
-	"ESR": "Emblazoned Secret Rare",
+	"ur":  "Ultra Rare",
+	"utr": "Ultimate Rare",
+	"sr":  "Super Rare",
+	"cr":  "Collector's Rare",
+	"psr": "Prismatic Secret Rare",
+	"pur": "Prismatic Ultimate Rare",
+	"pcr": "Prismatic Collector's Rare",
+	"eur": "Emblazoned Ultra Rare",
+	"esr": "Emblazoned Secret Rare",
+}
+
+// keptShorthand are the abbreviations that name a rarity and stay in the
+// variant all the same: go-mtgban answers a plain "War-Lion Ritual" with the
+// Super Rare at PP02-EN002 because the Secret Rare beside it wears "ScR".
+var keptShorthand = map[string]string{
+	"scr": "Secret Rare",
 }
 
 // rarityOf is the rarity a product is filed under, with the padding
@@ -252,7 +260,7 @@ func restatesRarity(qual, rarity string) bool {
 		return false
 	}
 	q := normRarity(qual)
-	return q == r || q+" rare" == r || normRarity(rarityShorthand[qual]) == r
+	return q == r || q+" rare" == r || normRarity(rarityShorthand[q]) == r
 }
 
 // namesARarity is the rarity a qualifier names, or "" where it names none.
@@ -267,11 +275,10 @@ func restatesRarity(qual, rarity string) bool {
 // rarities are the category's own, as normRarity spells them, each mapped
 // to the catalog's spelling. A qualifier names one when it is one, is one
 // with "Rare" left off, is one of the abbreviations the catalog writes, or
-// is a word the catalog puts in front of the product's own rarity to make
-// another it lists ("Emblazoned" before "Secret Rare"). "Duel Terminal" on
-// a Duel Terminal Technology Common names none: it opens the rarity rather
-// than being one, and it is the wording a listing carries and the loader
-// reads, so it stays the label it is.
+// is a word that makes one rarity it lists out of another ("Emblazoned"
+// before "Secret Rare"). "Duel Terminal" on a Duel Terminal Technology
+// Common names none: "Technology Common" is no rarity, and it is the wording
+// a listing carries and the loader reads, so it stays the label it is.
 func namesARarity(qual, rarity string, rarities map[string]string) string {
 	q := normRarity(qual)
 	// "Promo" is a rarity the category prints at and the word every
@@ -280,7 +287,7 @@ func namesARarity(qual, rarity string, rarities map[string]string) string {
 	if q == "" || q == "promo" {
 		return ""
 	}
-	for _, candidate := range []string{q, q + " rare", normRarity(rarityShorthand[qual])} {
+	for _, candidate := range []string{q, q + " rare", normRarity(rarityShorthand[q]), normRarity(keptShorthand[q])} {
 		if _, listed := rarities[candidate]; candidate != "" && listed {
 			return candidate
 		}
@@ -288,6 +295,13 @@ func namesARarity(qual, rarity string, rarities map[string]string) string {
 	r := normRarity(rarity)
 	if _, listed := rarities[q+" "+r]; r != "" && listed {
 		return q + " " + r
+	}
+	// The word the filed rarity itself opens with, where the rest of it is a
+	// rarity too: "Emblazoned" on an Emblazoned Ultra Rare.
+	if rest, opens := strings.CutPrefix(r, q+" "); opens {
+		if _, listed := rarities[rest]; listed {
+			return r
+		}
 	}
 	return ""
 }
