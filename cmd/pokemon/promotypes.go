@@ -141,8 +141,10 @@ func promoTypesOf(s *single, p published, onShelf bool, own map[string]bool, fin
 		// is which copy this is rather than what promoted it. A shelf
 		// writes the word promo after the set now and then, "Best of Game
 		// Promo" for a jumbo of the Best of Game card, and says no more by
-		// it.
-		if label := strings.TrimSuffix(q.text, " Promo"); onShelf && namesASet(label, setNames) {
+		// it. A tournament named like a set stays the tournament: "Gym
+		// Challenge" is a tier of 2005 on a card out of EX Hidden Legends.
+		if label := strings.TrimSuffix(q.text, " Promo"); onShelf && namesASet(label, setNames) &&
+			!organizedPlayTokens.Has(emit.PromoSlug(label)) {
 			left = append(left, strings.ToLower(label))
 			if found == "" && mark == "" {
 				found = strings.ToLower(label)
@@ -279,8 +281,10 @@ func promoTypesOf(s *single, p published, onShelf bool, own map[string]bool, fin
 		// card.
 		if stem, rest := publishedPrefix(text, pokemon, setNames); rest != "" &&
 			(len(emit.PromoSlug(text)) > promoTypeLimit || p.tails[rest] || strings.EqualFold(rest, "Promo")) {
-			left = append(left, strings.ToLower(stem))
-			stated = append(stated, strings.ToLower(stem))
+			// "Jirachi: Wish Maker DVD Release" titles the film after it.
+			stem = strings.ToLower(strings.TrimSuffix(stem, ":"))
+			left = append(left, stem)
+			stated = append(stated, stem)
 			text = rest
 		}
 		if len(stated) > 0 && found == "" && mark == "" {
@@ -368,7 +372,7 @@ var organizedPlayTokens = handtable.New("organizedPlayTokens", map[string]bool{
 	// Tournaments
 	"acetrainer": true, "battleroadspring": true, "battleroadautumn": true,
 	"poptournament": true, "grandprix": true, "stadiumchallenge": true,
-	"internationalchallenge": true,
+	"internationalchallenge": true, "gymchallenge": true,
 	// The League
 	"pokemonleague": true, "eleague": true,
 	"leaguecup": true, "leaguechallenge": true, "leaguepromo": true,
