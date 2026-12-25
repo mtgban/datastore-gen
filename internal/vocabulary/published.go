@@ -34,25 +34,14 @@ var aside = map[string]bool{
 	"fullIdentifier": true, "variant": true,
 }
 
-// cardsOf finds a datastore's cards, in either place a game keeps them.
-//
-// Most write them at the top. Riftbound's upstream is the card gallery Riot
-// serves its own site, and the builder publishes that document with the
-// cards where they already were - so a reader that stops at the top level
-// sees none and reports the whole game clean.
+// cardsOf finds a datastore's cards, in either place a game keeps them: at
+// the top, or in Riftbound's gallery blade.
 func cardsOf(payload map[string]any) []map[string]any {
 	if held, found := payload["cards"]; found {
 		return objects(held)
 	}
-	page, _ := payload["pageProps"].(map[string]any)
-	held, _ := page["page"].(map[string]any)
-	for _, blade := range objects(held["blades"]) {
-		gallery, _ := blade["cards"].(map[string]any)
-		if items := objects(gallery["items"]); len(items) > 0 {
-			return items
-		}
-	}
-	return nil
+	gallery, _ := emit.GalleryBlade(payload)["cards"].(map[string]any)
+	return objects(gallery["items"])
 }
 
 // objects reads a field as the list of cards it holds.

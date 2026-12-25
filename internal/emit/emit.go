@@ -348,6 +348,24 @@ func (s *SharedIdentities) Check() error {
 	return nil
 }
 
+// GalleryBlade is the blade of Riftbound's document that lists its cards,
+// its sets and its sealed products, each under items: the document is the
+// card gallery Riot serves its own site. It is nil in every other game's,
+// which holds the three at its top.
+func GalleryBlade(doc map[string]any) map[string]any {
+	props, _ := doc["pageProps"].(map[string]any)
+	page, _ := props["page"].(map[string]any)
+	blades, _ := page["blades"].([]any)
+	for _, raw := range blades {
+		blade, _ := raw.(map[string]any)
+		gallery, _ := blade["cards"].(map[string]any)
+		if _, found := gallery["items"]; found {
+			return blade
+		}
+	}
+	return nil
+}
+
 // ErrUnknownSchema says a document is an envelope whose meta.version this
 // build does not know. A reader that cannot say what data holds must not
 // guess at it, so the version is refused rather than ignored: this is the

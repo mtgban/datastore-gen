@@ -688,8 +688,10 @@ upstream, or a build from before the envelope.
 
 **`internal/datastorediff`** — `Compare(before, after) (Change, error)`,
 `Change.String()`: ids added and removed, fields published and dropped
-(by name), values reworded, sets and sealed counted, with a leaf-by-leaf
-fallback for the Riftbound shape. Both sides are peeled by
+(by name), values reworded, sets and sealed counted, read off
+`emit.GalleryBlade` for Riftbound; any other key that moved is named, and
+entries only put in another order are said to be, so "no change" is said of
+the same document alone. Both sides are peeled by
 `emit.UnwrapDocument`, and a bare side is refused, so a range tagged again
 now has to start after the envelope. Only meaningful when both files were
 built from one catalog.

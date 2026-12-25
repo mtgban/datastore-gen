@@ -426,8 +426,8 @@ subagent's report is evidence to check against the file, not a finding.
 - Riftbound's datastore is the gallery payload itself, under the envelope's
   `data`: the cards are at `data.pageProps.page.blades[].cards.items[]`,
   not under a `cards` key at any level. A reader that stops at the top
-  level reports the game empty and clean. `internal/vocabulary` and
-  `internal/datastorediff` know the path.
+  level reports the game empty and clean. `emit.GalleryBlade` finds
+  it for `internal/vocabulary` and `internal/datastorediff`.
 - Lorcana's card ids are integers (LorcanaJSON's own; a minted product is
   the negated product id), and each card carries a `printings[]` array with
   a uuid per finish (`1951`, `1951_coldfoil`, `m-714954_holofoil`).

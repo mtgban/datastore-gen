@@ -169,28 +169,64 @@ func TestPropertiesAreCompared(t *testing.T) {
 	}
 }
 
-// TestGalleryCardsAreFound is Riftbound's shape: the builder publishes the
-// card gallery Riot serves its own site, so the cards sit under the page's
-// blades rather than at the top. Read as an unkeyed document it reported
-// thousands of leaves moving for what is a handful of cards arriving;
-// internal/vocabulary walks the same path for the same reason.
-func TestGalleryCardsAreFound(t *testing.T) {
-	gallery := func(cards string) []byte {
-		return []byte(`{"pageProps":{"page":{"blades":[{"cards":{"items":` + cards + `}}]}}}`)
+// TestGalleryIsReadLikeAnyDatastore is Riftbound's shape: the builder
+// publishes the card gallery Riot serves its own site, so the cards, the
+// sets and the sealed products sit under one of the page's blades. Each
+// reads there as it does at the top of any other document, and a change to
+// the page around them is one too.
+func TestGalleryIsReadLikeAnyDatastore(t *testing.T) {
+	gallery := func(title, cards, sets, sealed string) []byte {
+		return []byte(`{"pageProps":{"page":{"title":"` + title + `","blades":[{"type":"masthead"},` +
+			`{"cards":{"async":{},"items":` + cards + `},"sets":{"items":` + sets + `},"sealed":{"items":` + sealed + `}}]}}}`)
 	}
-	before := gallery(`[{"publicCode":"OGN-001","rarity":"Common"}]`)
-	after := gallery(`[{"publicCode":"OGN-001","rarity":"Common"},{"publicCode":"OGN-002","rarity":"Rare"}]`)
-	c := compare(t, before, after)
-	if c.ByLeaves {
-		t.Fatal("fell back to leaves; the gallery cards were not found")
+	const (
+		card = `[{"id":"ogn-001","rarity":"Common"}]`
+		sets = `[{"id":"OGN","name":"Origins"},{"id":"SFD","name":"Spiritforged"}]`
+		box  = `[{"id":"ogn-1","name":"Box"},{"id":"ogn-2","name":"Pack"}]`
+	)
+	before := gallery("Cards", card, sets, box)
+	for _, tc := range []struct {
+		desc  string
+		after []byte
+		want  string
+	}{
+		{"unchanged", before, "no change"},
+		{"a card arriving", gallery("Cards", `[{"id":"ogn-001","rarity":"Common"},{"id":"ogn-002"}]`, sets, box), "ids +1/-0"},
+		{"a field published", gallery("Cards", `[{"id":"ogn-001","rarity":"Common","art":"x"}]`, sets, box), "published art on 1"},
+		{"a set leaving", gallery("Cards", card, `[{"id":"OGN","name":"Origins"}]`, box), "sets 2->1"},
+		{"a set reworded", gallery("Cards", card, `[{"id":"OGN","name":"Origins"},{"id":"SFD","name":"Forged"}]`, box), "1 sets reworded"},
+		{"a sealed product leaving", gallery("Cards", card, sets, `[{"id":"ogn-1","name":"Box"}]`), "sealed 2->1"},
+		{"a sealed product renamed", gallery("Cards", card, sets, `[{"id":"ogn-1","name":"Case"},{"id":"ogn-2","name":"Pack"}]`), "sealed reworded"},
+		{"the page around them", gallery("Gallery", card, sets, box), "changed elsewhere: pageProps"},
+	} {
+		if got := compare(t, before, tc.after).String(); got != tc.want {
+			t.Errorf("%s: %q, want %q", tc.desc, got, tc.want)
+		}
 	}
-	if got, want := c.String(), "ids +1/-0"; got != want {
-		t.Errorf("String() = %q, want %q", got, want)
+}
+
+// TestNoChangeIsOnlySaidOfTheSameDocument pins that whatever differs under
+// data is named: a key beside the ones compared by entry, and the order of
+// the entries, which no id shows.
+func TestNoChangeIsOnlySaidOfTheSameDocument(t *testing.T) {
+	with := func(cards, more string) []byte {
+		return []byte(`{"cards":` + cards + `,"sets":{},"sealed":[]` + more + `}`)
 	}
-	// And a field published on a gallery card reads like anyone else's.
-	c = compare(t, before, gallery(`[{"publicCode":"OGN-001","rarity":"Common","art":"x"}]`))
-	if c.FieldsAdded["art"] != 1 {
-		t.Errorf("FieldsAdded = %v, want art on 1", c.FieldsAdded)
+	const ab, ba = `[{"id":"a"},{"id":"b"}]`, `[{"id":"b"},{"id":"a"}]`
+	before := with(ab, `,"metadata":{"language":"en"}`)
+	for _, tc := range []struct {
+		desc  string
+		after []byte
+		want  string
+	}{
+		{"another key's value", with(ab, `,"metadata":{"language":"de"}`), "changed elsewhere: metadata"},
+		{"another key gone and one new", with(ab, `,"game":"test"`), "changed elsewhere: game, metadata"},
+		{"the same cards in another order", with(ba, `,"metadata":{"language":"en"}`), "entries reordered"},
+		{"keys in another order", []byte(`{"metadata":{"language":"en"},"sealed":[],"sets":{},"cards":` + ab + `}`), "no change"},
+	} {
+		if got := compare(t, before, tc.after).String(); got != tc.want {
+			t.Errorf("%s: %q, want %q", tc.desc, got, tc.want)
+		}
 	}
 }
 
@@ -215,26 +251,6 @@ func TestLorcanaCardsKeyOnTheirNumber(t *testing.T) {
 	got = compare(t, before, doc(`[`+a+`,`+minted+`,`+b+`,`+c+`]`, noSets, noSealed))
 	if got.String() != "ids +1/-0" {
 		t.Errorf("one card minted: String() = %q, want %q", got, "ids +1/-0")
-	}
-}
-
-// TestNoCardsKeyFallsBackToLeaves is a shape with cards nowhere this knows
-// to look. A document that
-// publishes the upstream payload has no cards key to compare, and reporting
-// it as unchanged, which keying on a missing field would, hides real changes
-// behind "no material change"; the comparison falls back to its leaves.
-func TestNoCardsKeyFallsBackToLeaves(t *testing.T) {
-	before := []byte(`{"pageProps":{"blades":[{"publicCode":"OGN-001","rarity":"Common"}]}}`)
-	after := []byte(`{"pageProps":{"blades":[{"publicCode":"OGN-001","rarity":"Rare","art":"x"}]}}`)
-	c := compare(t, before, after)
-	if c.Empty() {
-		t.Fatal("Empty() = true for a document that changed")
-	}
-	if !c.ByLeaves {
-		t.Error("ByLeaves = false; the fallback did not run")
-	}
-	if c.LeavesAdded != 1 || c.LeavesChanged != 1 {
-		t.Errorf("got +%d/~%d, want one leaf added and one changed", c.LeavesAdded, c.LeavesChanged)
 	}
 }
 

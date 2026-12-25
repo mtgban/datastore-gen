@@ -59,13 +59,13 @@ type Change struct {
 	// and the other does not, or publishes otherwise.
 	Properties []string
 
-	// Leaves is the fallback for a datastore that publishes no top-level
-	// cards key at all. Riftbound's output is the upstream payload with
-	// the catalog merged into it, so the entries sit deep inside a
-	// structure that is not a list of cards; there is nothing to key on,
-	// and the whole document is compared leaf by leaf instead.
-	LeavesAdded, LeavesRemoved, LeavesChanged int
-	ByLeaves                                  bool
+	// Elsewhere names each other key of the document whose value moved,
+	// Lorcana's metadata for one, and Riftbound's page outside its cards,
+	// sets and sealed products.
+	Elsewhere []string
+
+	// Reordered is a document holding the same entries in another order.
+	Reordered bool
 }
 
 // Empty reports whether the two builds published the same datastore.
@@ -74,8 +74,7 @@ func (c Change) Empty() bool {
 		len(c.FieldsAdded) == 0 && len(c.FieldsRemoved) == 0 && len(c.ValuesChanged) == 0 &&
 		c.SetsBefore == c.SetsAfter && c.SetsReworded == 0 &&
 		c.SealedBefore == c.SealedAfter && !c.SealedReworded &&
-		len(c.Properties) == 0 &&
-		c.LeavesAdded == 0 && c.LeavesRemoved == 0 && c.LeavesChanged == 0
+		len(c.Properties) == 0 && len(c.Elsewhere) == 0 && !c.Reordered
 }
 
 // String is the one line a tag carries: what changed, most structural
@@ -85,15 +84,6 @@ func (c Change) String() string {
 		return "no change"
 	}
 	var parts []string
-	if c.ByLeaves {
-		if c.LeavesAdded != 0 || c.LeavesRemoved != 0 {
-			parts = append(parts, fmt.Sprintf("fields +%d/-%d", c.LeavesAdded, c.LeavesRemoved))
-		}
-		if c.LeavesChanged != 0 {
-			parts = append(parts, fmt.Sprintf("%d values changed", c.LeavesChanged))
-		}
-		return strings.Join(parts, "; ")
-	}
 	if c.IDsAdded != 0 || c.IDsRemoved != 0 {
 		parts = append(parts, fmt.Sprintf("ids +%d/-%d", c.IDsAdded, c.IDsRemoved))
 	}
@@ -112,6 +102,12 @@ func (c Change) String() string {
 	}
 	if len(c.Properties) > 0 {
 		parts = append(parts, "properties reworded: "+strings.Join(c.Properties, ", "))
+	}
+	if len(c.Elsewhere) > 0 {
+		parts = append(parts, "changed elsewhere: "+strings.Join(c.Elsewhere, ", "))
+	}
+	if c.Reordered {
+		parts = append(parts, "entries reordered")
 	}
 	return strings.Join(parts, "; ")
 }
@@ -161,14 +157,9 @@ func Compare(before, after []byte) (Change, error) {
 		return Change{}, fmt.Errorf("after: %w", err)
 	}
 
-	ca, aKeyed := entries(a)
-	cb, bKeyed := entries(b)
-	if !aKeyed || !bKeyed {
-		// No cards key to hold entries apart: compare the documents leaf
-		// by leaf instead, which says how much moved without pretending
-		// to know which card moved.
-		return byLeaves(a, b), nil
-	}
+	moved := !sameJSON(a, b)
+	da, db := take(a), take(b)
+	ca, cb := keyed(da.cards), keyed(db.cards)
 
 	change := Change{
 		FieldsAdded:   map[string]int{},
@@ -216,141 +207,105 @@ func Compare(before, after []byte) (Change, error) {
 		}
 	}
 
-	sa, _ := a["sets"].(map[string]any)
-	sb, _ := b["sets"].(map[string]any)
-	change.SetsBefore, change.SetsAfter = len(sa), len(sb)
+	change.SetsBefore, change.SetsAfter = len(da.sets), len(db.sets)
 	if change.SetsBefore == change.SetsAfter {
-		for code, was := range sa {
-			if now, held := sb[code]; !held || !sameJSON(was, now) {
+		for code, was := range da.sets {
+			if now, held := db.sets[code]; !held || !sameJSON(was, now) {
 				change.SetsReworded++
 			}
 		}
 	}
 
-	la, _ := a["sealed"].([]any)
-	lb, _ := b["sealed"].([]any)
-	change.SealedBefore, change.SealedAfter = len(la), len(lb)
+	change.SealedBefore, change.SealedAfter = len(da.sealed), len(db.sealed)
 	if change.SealedBefore == change.SealedAfter {
-		change.SealedReworded = !sameJSON(la, lb)
+		change.SealedReworded = !sameJSON(da.sealed, db.sealed)
 	}
 
-	pa, _ := a["properties"].(map[string]any)
-	pb, _ := b["properties"].(map[string]any)
-	for name, now := range pb {
-		if !sameJSON(pa[name], now) {
-			change.Properties = append(change.Properties, name)
-		}
-	}
-	for name := range pa {
-		if _, held := pb[name]; !held {
-			change.Properties = append(change.Properties, name)
-		}
-	}
-	sort.Strings(change.Properties)
+	change.Properties = differing(da.properties, db.properties)
+	change.Elsewhere = differing(a, b)
+	// The parts above are compared by id and code, which no order shows in.
+	change.Reordered = moved && change.Empty()
 	return change, nil
 }
 
-// entries pulls the cards out of a document by uuid, reporting whether the
-// document holds them somewhere this can key on at all. A builder emits
-// them as a list; a document that publishes them under some other shape,
-// or not at the top level, is compared by leaves instead.
-func entries(doc map[string]any) (map[string]any, bool) {
-	held, found := doc["cards"]
-	if !found {
-		// Riftbound's upstream is the card gallery Riot serves its own
-		// site, and the builder publishes that document with the cards
-		// where they already were. internal/vocabulary walks the same
-		// path for the same reason; a reader that stops at the top level
-		// sees none and calls the whole game unchanged.
-		page, _ := doc["pageProps"].(map[string]any)
-		inner, _ := page["page"].(map[string]any)
-		if blades, ok := inner["blades"].([]any); ok {
-			for _, blade := range blades {
-				fields, ok := blade.(map[string]any)
-				if !ok {
-					continue
-				}
-				gallery, _ := fields["cards"].(map[string]any)
-				if items, ok := gallery["items"].([]any); ok && len(items) > 0 {
-					held = items
-					break
-				}
-			}
-		}
-	}
-	switch cards := held.(type) {
-	case []any:
-		out := make(map[string]any, len(cards))
-		for i, entry := range cards {
-			id := ""
-			if fields, ok := entry.(map[string]any); ok {
-				switch v := fields["id"].(type) {
-				case string:
-					id = v
-				case float64:
-					// Lorcana's ids are LorcanaJSON's integers, a minted
-					// card's the negated product id.
-					id = strconv.FormatFloat(v, 'f', -1, 64)
-				}
-				if id == "" {
-					// A gallery card is named by the code printed on it.
-					id, _ = fields["publicCode"].(string)
-				}
-			}
-			if id == "" {
-				// An entry with no uuid cannot be told from another; key
-				// it on its position so the count still moves when one
-				// arrives or leaves.
-				id = fmt.Sprintf("#%d", i)
-			}
-			out[id] = entry
-		}
-		return out, true
-	case map[string]any:
-		return cards, true
-	}
-	return nil, false
+// document is what a datastore holds, wherever its game keeps it.
+type document struct {
+	cards, sealed    []any
+	sets, properties map[string]any
 }
 
-// byLeaves compares two documents value by value, down every path. It says
-// how much of the document moved without naming cards, which is all that
-// can honestly be said about a shape with no entries to key on.
-func byLeaves(a, b map[string]any) Change {
-	la, lb := map[string]any{}, map[string]any{}
-	walk("", a, la)
-	walk("", b, lb)
-	change := Change{ByLeaves: true}
-	for path := range lb {
-		if _, held := la[path]; !held {
-			change.LeavesAdded++
-		}
+// take reads the parts of a document this compares and takes them out of
+// it, so that what is left is everything else. The cards, the sets and the
+// sealed products are at the top, or, in Riftbound's card gallery, lists
+// under the items of the one blade that holds the cards.
+func take(doc map[string]any) document {
+	var out document
+	out.properties, _ = doc["properties"].(map[string]any)
+	delete(doc, "properties")
+	if blade := emit.GalleryBlade(doc); blade != nil {
+		out.cards = takeItems(blade, "cards")
+		out.sealed = takeItems(blade, "sealed")
+		out.sets = keyed(takeItems(blade, "sets"))
+		return out
 	}
-	for path, was := range la {
-		now, held := lb[path]
-		if !held {
-			change.LeavesRemoved++
-			continue
-		}
-		if !sameJSON(was, now) {
-			change.LeavesChanged++
-		}
-	}
-	return change
+	out.cards, _ = doc["cards"].([]any)
+	out.sealed, _ = doc["sealed"].([]any)
+	out.sets, _ = doc["sets"].(map[string]any)
+	delete(doc, "cards")
+	delete(doc, "sealed")
+	delete(doc, "sets")
+	return out
 }
 
-func walk(path string, value any, into map[string]any) {
-	switch v := value.(type) {
-	case map[string]any:
-		for key, child := range v {
-			walk(path+"."+key, child, into)
-		}
-	case []any:
-		for i, child := range v {
-			walk(fmt.Sprintf("%s[%d]", path, i), child, into)
-		}
-	default:
-		into[path] = v
+// takeItems takes the items out of one of a blade's lists, leaving what the
+// list says beside them, and the list itself out where it says nothing else.
+func takeItems(blade map[string]any, name string) []any {
+	list, _ := blade[name].(map[string]any)
+	items, _ := list["items"].([]any)
+	delete(list, "items")
+	if len(list) == 0 {
+		delete(blade, name)
 	}
+	return items
+}
+
+// keyed indexes a list's entries by their id: a string, or Lorcana's
+// integers, a minted card's the negated product id. One with no id is keyed
+// on its position, so the count still moves when one arrives or leaves.
+func keyed(entries []any) map[string]any {
+	out := make(map[string]any, len(entries))
+	for i, entry := range entries {
+		id := ""
+		fields, _ := entry.(map[string]any)
+		switch v := fields["id"].(type) {
+		case string:
+			id = v
+		case float64:
+			id = strconv.FormatFloat(v, 'f', -1, 64)
+		}
+		if id == "" {
+			id = fmt.Sprintf("#%d", i)
+		}
+		out[id] = entry
+	}
+	return out
+}
+
+// differing names, sorted, the keys whose values are not the same in both.
+func differing(a, b map[string]any) []string {
+	var out []string
+	for name, now := range b {
+		if was, held := a[name]; !held || !sameJSON(was, now) {
+			out = append(out, name)
+		}
+	}
+	for name := range a {
+		if _, held := b[name]; !held {
+			out = append(out, name)
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 // sameJSON reports whether two decoded values are the same value. Decoded
