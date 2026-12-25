@@ -360,6 +360,49 @@ func cutPlacing(qual string) (string, string, bool) {
 	return qual, "", false
 }
 
+// leadPlacing matches a label opening with a numbered placing: "3rd Place
+// Trophy Card". A placing in words is left alone there, being the pack's own
+// name: "Winner Pack", "Finalist Card Set".
+var leadPlacing = regexp.MustCompile(`(?i)^([0-9](?:st|nd|rd|th) place|top [0-9]+)\s+(\S.*)$`)
+
+// splitQuals cuts a product's labels where the catalog wrote two as one,
+// keeping their words in its order.
+//
+// A season in front of what it handed out is two: the catalog repeats the
+// season on every pack of it, and apart, a celebration pack of one season
+// reads as the same kind of thing as another's. A placing on either end is
+// two as well: "Online Regional 2023 Winner" is what the catalog brackets
+// elsewhere as "Online Regional 2023" and "Winner".
+func splitQuals(quals []string) (out []string, seasons, placed int) {
+	var parts []string
+	for _, q := range quals {
+		if hand, found := qualSplits.Get(strings.ToLower(q)); found {
+			parts = append(parts, hand...)
+			continue
+		}
+		if m := seasonPrefixRe.FindStringSubmatch(q); m != nil {
+			parts = append(parts, strings.TrimSpace(m[1]), strings.TrimSpace(m[2]))
+			seasons++
+			continue
+		}
+		parts = append(parts, q)
+	}
+	for _, q := range parts {
+		if m := leadPlacing.FindStringSubmatch(q); m != nil {
+			out = append(out, m[1], m[2])
+			placed++
+			continue
+		}
+		if head, tail, split := cutPlacing(q); split {
+			out = append(out, head, tail)
+			placed++
+			continue
+		}
+		out = append(out, q)
+	}
+	return out, seasons, placed
+}
+
 // respellQual writes a label the one way this datastore spells it, where
 // the catalog spells it several.
 func respellQual(qual string) string {
@@ -1898,46 +1941,15 @@ func main() {
 	log.Printf("names: %d parentheticals kept in a name on the list's word, %d where it names no card but witnesses the epithet on another",
 		witnessedNames, learnedNames)
 
-	// A season in front of what it handed out is two labels. The catalog
-	// repeats the season on every pack of it, so a celebration pack of one
-	// season read as a different thing from another's; apart, the season is
-	// a label and so is the pack.
-	//
-	// A placing on the end is two as well, and this build already writes
-	// those apart where the catalog brackets them - "Online Regional 2023"
-	// beside "Winner".
 	var seasonSplit, placingSplit int
 	for i := range singles {
-		var out []string
-		for _, q := range singles[i].quals {
-			if parts, hand := qualSplits.Get(strings.ToLower(q)); hand {
-				out = append(out, parts...)
-				continue
-			}
-			if m := seasonPrefixRe.FindStringSubmatch(q); m != nil {
-				out = append(out, strings.TrimSpace(m[1]), strings.TrimSpace(m[2]))
-				seasonSplit++
-				continue
-			}
-			out = append(out, q)
-		}
-		singles[i].quals = out
-	}
-	for i := range singles {
-		var out []string
-		for _, q := range singles[i].quals {
-			head, tail, split := cutPlacing(q)
-			if !split {
-				out = append(out, q)
-				continue
-			}
-			out = append(out, head, tail)
-			placingSplit++
-		}
-		singles[i].quals = out
+		quals, seasons, placed := splitQuals(singles[i].quals)
+		singles[i].quals = quals
+		seasonSplit += seasons
+		placingSplit += placed
 	}
 	if seasonSplit > 0 || placingSplit > 0 {
-		log.Printf("promo types: %d labels split from the season they open with, %d from a label they end with",
+		log.Printf("promo types: %d labels split from the season they open with, %d from a placing",
 			seasonSplit, placingSplit)
 	}
 

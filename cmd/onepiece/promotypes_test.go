@@ -40,3 +40,26 @@ func TestElectNames(t *testing.T) {
 		}
 	}
 }
+
+// TestPromoTypesOf pins what a product's labels publish: the tokens naming
+// the promotion, and the mark holding the running, the issue and the deck.
+func TestPromoTypesOf(t *testing.T) {
+	for _, test := range []struct {
+		product  string
+		want     []string
+		wantMark string
+	}{
+		// A placing in front of the prize, and in words, the prize's name.
+		{"Donquixote Doflamingo (CS 26-27 3rd Place Trophy Card)", []string{"cs", "3rdplace", "trophycard"}, "26-27"},
+		{"Kaido (CS 2023 Trophy Card) [3rd Place]", []string{"cs", "trophycard", "3rdplace"}, ""},
+		{"Nico Robin (CS26-27 Regionals Season 2 Top 16)", []string{"cs", "regional", "top16"}, "26-27 season 2"},
+		{"Tashigi (Winner Pack Vol. 3)", []string{"winnerpack"}, "vol. 3"},
+	} {
+		card := decompose(tcgplayer.Product{Name: test.product}, "")
+		quals, _, _ := splitQuals(card.quals)
+		got, _, _, instalment, mark := promoTypesOf(card.baseName, quals, nil)
+		if !slices.Equal(got, test.want) || mark+instalment != test.wantMark {
+			t.Errorf("%q = %q marked %q, want %q marked %q", test.product, got, mark+instalment, test.want, test.wantMark)
+		}
+	}
+}
