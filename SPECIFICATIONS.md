@@ -486,6 +486,8 @@ repository `mtgban/non-mtg-sealed` publishes to the bucket as
 `<game>/sealed/sealed-ids.json.xz`: set code, then product name, then that
 product's identifiers, every value a string. The ids are decided and
 reviewed there, and nothing here edits them. A build never waits on it.
+Its `ignored` section, the store products that are not ours, is for
+go-mtgban's scrapers, and the build passes over it.
 Without the flag the build publishes what it did before, and logs
 nothing of it; with a file it cannot read (bad JSON, `null` in place of
 an object, a key given twice at any level, an empty set code or name, an

@@ -105,6 +105,19 @@ func TestCreated(t *testing.T) {
 	}
 }
 
+// TestReadPassesOverIgnored keeps the ignored section from being read as a
+// set of products to create.
+func TestReadPassesOverIgnored(t *testing.T) {
+	ids := mustRead(t, `{"ROF": {"Box": {"mcmId": "1"}}, "ignored": {"mcmId": {"2": "Playmat"}}}`)
+	got := ids.Created()
+	if len(got) != 1 || got[0].SetCode != "ROF" {
+		t.Errorf("Created() = %v, want ROF's box alone", got)
+	}
+	if products, _ := ids.Listed(); products != 1 {
+		t.Errorf("Listed() = %d products, want 1", products)
+	}
+}
+
 func TestUnused(t *testing.T) {
 	ids := mustRead(t, `{"ROF": {
 	  "Box": {"tcgplayerProductId": "543210", "mcmId": "1"},
