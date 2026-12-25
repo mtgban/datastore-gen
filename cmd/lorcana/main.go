@@ -958,6 +958,25 @@ func foilCardmarketIDs(catalog *cardmarket.Catalog, cards []card) (map[int]int, 
 	return found, reports
 }
 
+// foilExtras is which of candidates, the unclaimed products of a card's name
+// and number, sell the card's foil apart from its own product, which sells
+// own. The name must match exactly once the decoration is stripped and the
+// product must be foil-only, which excludes the oversized, errata and
+// region-exclusive listings that share a name and number but are a different
+// object. A foil the card's own product sells is that product's to price, so
+// a second listing of it is a card of its own.
+func foilExtras(own []string, candidates []tcgplayer.Product, printings map[int][]string) []int {
+	var extras []int
+	for _, product := range candidates {
+		sold := printings[product.ProductID]
+		if foilOnly(sold) && strings.HasSuffix(product.Name, "(Foil)") &&
+			!slices.ContainsFunc(sold, func(name string) bool { return slices.Contains(own, name) }) {
+			extras = append(extras, product.ProductID)
+		}
+	}
+	return extras
+}
+
 // claimExtra gives c the first of ids as its one extra TCGplayer product and
 // marks it matched. A further candidate stays unmatched, so it is minted as a
 // card of its own. It returns how many were recorded.
@@ -1148,18 +1167,7 @@ func main() {
 				asks[i] = []int{candidates[0].ProductID}
 			}
 		} else {
-			// TCGplayer sometimes sells a card's foil as its own product,
-			// leaving the claimed product foilless; those extra ids resolve
-			// to this same printing. The name must match exactly once the
-			// decoration is stripped AND the product must be foil-only,
-			// which excludes the oversized, errata and region-exclusive
-			// listings that share a name and number but are a different
-			// object whose prices must not land here.
-			for _, product := range candidates {
-				if foilOnly(printings[product.ProductID]) && strings.HasSuffix(product.Name, "(Foil)") {
-					asks[i] = append(asks[i], product.ProductID)
-				}
-			}
+			asks[i] = foilExtras(printings[c.tcgID], candidates, printings)
 		}
 		for _, id := range asks[i] {
 			askedBy[id]++
