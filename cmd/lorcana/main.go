@@ -11,7 +11,8 @@
 //     the product does not identify, since one printing belongs to one
 //     card and a shared id merges two cards' price histories;
 //   - it fills the product id on cards that have none, when exactly one
-//     unclaimed catalog product matches by name and collector number;
+//     unclaimed catalog product matches by name and collector number, or by
+//     name and set where neither prints a number;
 //   - it records the extra product ids TCGplayer uses for a card's foil,
 //     which it sells as a separate product, so a feed keyed on those ids
 //     resolves to the card instead of being dropped, and the Cardmarket
@@ -59,10 +60,7 @@
 // LorcanaJSON has no set for.
 //
 // Card identity is left entirely to LorcanaJSON. Its integer card ids are
-// the matcher's uuids and are quoted directly in chart URLs, and its foil
-// sub-type names ("Silver", "RainbowPillars", …) are what
-// matcher/lorcana's selectFinish resolves storefront wording against;
-// TCGplayer knows only Normal/Holofoil/Cold Foil and can reproduce neither.
+// the matcher's uuids and are quoted directly in chart URLs.
 //
 // The output is the LorcanaJSON payload itself with the extra data merged
 // in, so the loader reads it unchanged and a stock LorcanaJSON reader still
@@ -70,7 +68,8 @@
 // written, so a broken upstream payload can never be published.
 //
 // This repository is deliberately standalone: it produces JSON and depends
-// on nothing, so a datastore change never waits on a go-mtgban release.
+// on nothing but the catalog and Cardmarket readers, so a datastore change
+// never waits on a go-mtgban release.
 package main
 
 import (
@@ -311,7 +310,6 @@ func universalVarnishes(items []any) map[string]bool {
 	return out
 }
 
-// keptQual is the label a parenthetical holds, empty where it holds none.
 // keptQuals are the labels one parenthetical carries: keptQual's, less a
 // number the card already prints ("1/C1"), with the game's own name off the
 // front and a prize's placement a label of its own ("Store Championship
@@ -344,6 +342,7 @@ var placementRe = regexp.MustCompile(`^(.+?) (Participant|Top \d+)$`)
 // other products use: 1 of 8 Store Championship prizes on 2026-09-25.
 var qualSpellings = handtable.New("qualSpellings", map[string]string{"Store Champion": "Store Championship"})
 
+// keptQual is the label a parenthetical holds, empty where it holds none.
 func keptQual(qual string) string {
 	qual = strings.TrimSpace(qual)
 	if qual == "" || piecePlaceRe.MatchString(qual) ||
@@ -690,13 +689,12 @@ func normalizeName(name string) string {
 // card is the handful of fields the merge reads out of a generically decoded
 // LorcanaJSON card, so everything else survives the round trip untouched.
 type card struct {
-	raw       map[string]any
-	links     map[string]any
-	fullName  string
-	setCode   string
-	number    string
-	tcgID     int
-	foilTypes []string
+	raw      map[string]any
+	links    map[string]any
+	fullName string
+	setCode  string
+	number   string
+	tcgID    int
 }
 
 // oneCardPerPrinting leaves one card per printing, which upstream's
@@ -863,23 +861,13 @@ func decodeCard(item any) (card, bool) {
 	}
 	id, _ := links["tcgPlayerId"].(float64)
 
-	var foilTypes []string
-	if types, ok := raw["foilTypes"].([]any); ok {
-		for _, t := range types {
-			if s, ok := t.(string); ok {
-				foilTypes = append(foilTypes, s)
-			}
-		}
-	}
-
 	return card{
-		raw:       raw,
-		links:     links,
-		fullName:  name,
-		setCode:   setCode,
-		number:    num,
-		tcgID:     int(id),
-		foilTypes: foilTypes,
+		raw:      raw,
+		links:    links,
+		fullName: name,
+		setCode:  setCode,
+		number:   num,
+		tcgID:    int(id),
 	}, true
 }
 
