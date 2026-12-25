@@ -706,7 +706,9 @@ running side by side,
 
 1. `b2 file download b2://mtgban-datastore/<game>/tcgplayer-catalog.json.xz`;
 2. the baseline, `<game>/<game>.baseline.json.xz`, else the published
-   `<game>/<game>.json.xz` to seed one, else nothing;
+   `<game>/<game>.json.xz` to seed one, else nothing (`fetch_baseline`):
+   the bucket listing says which there is, and a listing or a download
+   that fails is that game's failure, never a game without a baseline;
 3. the game's upstream caches (`<game>/<object>.json.xz` for each of its
    `cached_objects`, missing until its first publish); Lorcana, One Piece
    and Pokemon: the required `<game>/cardmarket_catalog.json.xz`; and the
@@ -729,7 +731,13 @@ running side by side,
    upstream caches go back up, the optional objects never do, being
    `mtgban/non-mtg-sealed`'s;
 7. optionally tell `https://<game>.mtgban.com/api/load/datastore` to
-   reload, signed with `BAN_SECRET`, for the games in `RELOAD_GAMES`.
+   reload, signed with `BAN_SECRET`, for the games in `RELOAD_GAMES`, once
+   the datastore is up, whether or not the baseline and the caches went up
+   after it.
+
+One publish of a game runs at a time; a third waiting for it drops the
+second, which would have built the same game from older inputs, and no
+other game's.
 
 Secrets: `B2_APPLICATION_KEY_ID_DATASTORE`, `B2_APPLICATION_KEY_DATASTORE`,
 `BAN_SECRET`; variables: `DATASTORE_LORCANA`, `RELOAD_GAMES`.
