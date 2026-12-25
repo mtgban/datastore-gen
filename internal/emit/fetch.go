@@ -126,7 +126,7 @@ func (u Upstream) Cached(fetch func() ([]byte, error)) ([]byte, error) {
 	}
 	if err == nil {
 		if u.CacheDir != "" {
-			if werr := os.WriteFile(u.cachePath(), data, 0o644); werr != nil {
+			if werr := WriteFile(u.cachePath(), data); werr != nil {
 				log.Printf("%s cache: %v (the build continues on the live answer)", u.name(""), werr)
 			}
 		}
