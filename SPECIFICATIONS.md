@@ -547,6 +547,9 @@ Per-game notes an agent needs:
   every other game's, which it was not until the absence had to survive a
   consumer's own decoding: the re-read refuses any other type, so a build
   publishing an integer again cannot get past it.
+  An upstream card with no id, name or set, or left in a
+  set nothing lists, is set aside and logged, its product minted; more than
+  ten refuse the build.
 - **onepiece**: DON!! cards are all named `DON!! Card`, so the character on
   one is the mark, tested against the card names in the catalog with the
   epithet fold (`Rocks D. Xebec` is `Rocks.D.Xebec`); labels are cut at the
