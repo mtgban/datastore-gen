@@ -39,13 +39,15 @@ var cardmarketSourceNumber = regexp.MustCompile(`^([A-Za-z0-9-]{2,6}) *([0-9]+[a
 
 // stampedName is a card's name as the two sides of the stamped-promo join
 // can agree on it. Cardmarket writes a Supporter's version after a dash
-// ("Professor's Research - Professor Sada") where this datastore keeps the
-// name and puts the person in the mark, and it writes the basic energies
+// ("Professor's Research - Professor Sada") where this datastore puts the
+// person in the mark, or in parentheses where tcgdex has them in the name
+// ("Professor's Research (Professor Oak)"), and it writes the basic energies
 // "Basic Grass Energy" where TCGplayer's Professor Program products say
 // "Grass Energy"; accents and case go the way every other name comparison
 // here folds them.
 func stampedName(name string) string {
 	name, _, _ = strings.Cut(name, " - ")
+	name = parenTailRe.ReplaceAllString(name, "")
 	folded := mtgmatcherNormalize(name)
 	if strings.HasSuffix(folded, "energy") {
 		folded = strings.TrimPrefix(folded, "basic")
@@ -238,7 +240,7 @@ func mintFromCardmarket(path string, cards []*emit.Card, sets map[string]*emit.S
 		if from[0].Name != "" {
 			name = from[0].Name
 		}
-		watermark, total := from[0].Watermark, from[0].Total
+		watermark, total := sharedMark(from), from[0].Total
 		finish := stampedFinish(code, name, from, sets)
 
 		// A catalog written before mkmcatalog carried the rarity says
@@ -260,6 +262,8 @@ func mintFromCardmarket(path string, cards []*emit.Card, sets map[string]*emit.S
 			Rarity:    rarity,
 			Finish:    finish,
 			Watermark: watermark,
+			Type:      from[0].Type,
+			Types:     slices.Clone(from[0].Types),
 			// The product this was minted from, and the only id it can be
 			// priced by: no TCGplayer product sells a stamped promo. A
 			// field, so nothing has to read it out of the uuid.
@@ -283,6 +287,18 @@ func mintFromCardmarket(path string, cards []*emit.Card, sets map[string]*emit.S
 		log.Printf("cardmarket: source set codes no set of ours answers to, whose products mint nothing: %s", strings.Join(codes, ", "))
 	}
 	return cards, minted, passed
+}
+
+// sharedMark is the mark every printing a promo was stamped from wears.
+// Several copies of one number each wear a mark of their own - an event, a
+// season - and none of those is the promo's.
+func sharedMark(from []*emit.Card) string {
+	for _, row := range from {
+		if row.Watermark != from[0].Watermark {
+			return ""
+		}
+	}
+	return from[0].Watermark
 }
 
 // stampedFinish guesses the finish a stamped promo is printed in, from the
