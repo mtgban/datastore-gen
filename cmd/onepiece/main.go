@@ -256,11 +256,13 @@ var donSubjects = handtable.New("donSubjects", map[string]bool{
 	"dragon":                    true,
 	"elbaph luffy":              true,
 	"enel lightning":            true,
+	"flame-flame fruit":         true,
 	"gear 4 luffy":              true,
 	"gear 5":                    true,
 	"gear5 luffy":               true,
 	"green":                     true,
 	"green compass":             true,
+	"gum-gum fruit":             true,
 	"iceberg":                   true,
 	"ivankov":                   true,
 	"ivankov & sanji":           true,
@@ -273,6 +275,7 @@ var donSubjects = handtable.New("donSubjects", map[string]bool{
 	"netflix tony tony.chopper": true,
 	"oden":                      true,
 	"op-op fruit":               true,
+	"ope-ope fruit":             true,
 	"orange":                    true,
 	"pink":                      true,
 	"pudding":                   true,
@@ -1182,7 +1185,7 @@ var handCarriedPrintings = []handCarried{
 // promoOnly where there is none, and is sold on the promo shelf, with a
 // picture of its own.
 type promoPrint struct {
-	// number is the card's collector number.
+	// number is the card's collector number, empty for a DON!! card.
 	number string
 	// label names the event, spelled as the catalog spells its siblings,
 	// with " | " between two labels the build would not cut apart itself.
@@ -1245,11 +1248,16 @@ var promoPrints = []promoPrint{
 	// The holo version is lettered in gold.
 	{"P-159", "29th Anniversary Edition", "Normal", "show_399320-monkey-d-luffy-non-holo-29th-anniversary-edition-promos.png", 896414, 399320},
 	{"P-159", "29th Anniversary Edition | Premium Holo", "Foil", "show_399321-monkey-d-luffy-premium-holo-29th-anniversary-edition-promos(2).png", 896415, 399321},
+	{"", "Championship 25-26 | World Final", "Normal", "show_don-championship-25-26-championships-promo.png", 882462, 375667},
+	{"", "Flame-Flame Fruit | OPTCG x Nike Promo", "Foil", "show_409645-don-optcg-x-nike-promo-flame-flame-fruit-one-piece-promos.webp", 923863, 409645},
+	{"", "Gum-Gum Fruit | OPTCG x Nike Promo", "Foil", "show_409644-don-optcg-x-nike-promo-gum-gum-fruit-one-piece-promos.webp", 923862, 409644},
+	{"", "Ope-Ope Fruit | OPTCG x Nike Promo", "Foil", "show_409646-don-optcg-x-nike-promo-ope-ope-fruit-one-piece-promos.png", 916757, 409646},
 }
 
 // promoOnly is what the cards nothing else prints say of themselves, read
-// off their pictures, by collector number.
+// off their pictures, by collector number; the DON!! cards have none.
 var promoOnly = map[string]emit.Card{
+	"":      {Name: donCardName, Rarity: "DON!!", Type: "DON!!"},
 	"P-122": {Name: "Ace & Sabo & Luffy", Rarity: "PR", Type: "Leader", Color: "Red"},
 	"P-123": {Name: "Edward.Newgate", Rarity: "PR", Type: "Character", Color: "Red"},
 	"P-124": {Name: "Curly.Dadan", Rarity: "PR", Type: "Character", Color: "Red"},
@@ -1506,7 +1514,10 @@ func carryPromoPrints(rows []promoPrint, cards []*emit.Card, sets map[string]*em
 			continue
 		}
 		carried[key] = true
-		id := fmt.Sprintf("%s_ct%d%s", emit.IDStem(row.number), row.blueprint, emit.FinishSuffix(row.finish))
+		id := fmt.Sprintf("ct%d%s", row.blueprint, emit.FinishSuffix(row.finish))
+		if row.number != "" {
+			id = emit.IDStem(row.number) + "_" + id
+		}
 		entry := correctedEntry(src, id, row.number, promoShelf, row.finish, tags,
 			emit.Links{CardTraderID: row.blueprint, CardmarketID: row.cardmarket}, cardNames, statedOn)
 		if row.image != "" {
@@ -2477,8 +2488,8 @@ func validationRules() validate.Rules {
 		Fields:   map[string]string{"color": "colors"},
 		Identity: []string{"name", "number", "setCode", "variant", "language"},
 		Check: func(card validate.Card) error {
-			if card.Number == "" && card.TcgPlayerID == 0 {
-				return fmt.Errorf("card %q (%s) is hand-carried with no number to know it by", card.Name, card.ID)
+			if card.Number == "" && card.TcgPlayerID == 0 && card.Link("cardtraderId") == "" {
+				return fmt.Errorf("card %q (%s) has no number and no product to know it by", card.Name, card.ID)
 			}
 			return nil
 		},
