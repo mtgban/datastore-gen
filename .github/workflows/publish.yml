@@ -93,6 +93,13 @@ jobs:
   publish:
     needs: [select, build]
     runs-on: ubuntu-latest
+    # One publish of a game at a time, so an older build never lands on a
+    # newer one. A group keeps one pending job and drops the one before it,
+    # so the group is the game's own: a third run drops only an older build
+    # of the game it is about to build itself.
+    concurrency:
+      group: publish-${{ matrix.game }}
+      cancel-in-progress: false
     strategy:
       # The games run side by side: each job writes only its own
       # <game>/ prefix in the bucket and reloads only its own host.
@@ -243,15 +250,21 @@ jobs:
           retention-days: 7
 
       - name: Publish to B2
+        id: publish
+        env:
+          B2_APPLICATION_KEY_ID: ${{ secrets.B2_APPLICATION_KEY_ID_DATASTORE }}
+          B2_APPLICATION_KEY: ${{ secrets.B2_APPLICATION_KEY_DATASTORE }}
+        run: |
+          b2 file upload --no-progress mtgban-datastore \
+            ${{ matrix.game }}.json.xz ${{ matrix.game }}/${{ matrix.game }}.json.xz
+
+      - name: Keep the baseline and the upstream responses
         env:
           B2_APPLICATION_KEY_ID: ${{ secrets.B2_APPLICATION_KEY_ID_DATASTORE }}
           B2_APPLICATION_KEY: ${{ secrets.B2_APPLICATION_KEY_DATASTORE }}
           GAME: ${{ matrix.game }}
         run: |
           source .github/scripts/games.sh
-          b2 file upload --no-progress mtgban-datastore \
-            ${{ matrix.game }}.json.xz ${{ matrix.game }}/${{ matrix.game }}.json.xz
-
           # The build writes baseline.fit only when it holds at least as
           # much as the baseline it was measured against, so the object the
           # next run compares itself to never moves backwards. Same bytes,
@@ -293,7 +306,11 @@ jobs:
       # names the games whose site is ready to be told, so a new builder
       # publishes quietly until it is added. The match is on whole words -
       # a substring test would let "piece" stand for "onepiece".
+      #
+      # Gated on the upload and on nothing after it: a baseline or a cached
+      # response that did not upload fails this job, but the datastore is up.
       - name: Tell the site to reload
+        if: ${{ !cancelled() && steps.publish.outcome == 'success' }}
         env:
           BAN_SECRET: "${{ secrets.BAN_SECRET }}"
           RELOAD_GAMES: "${{ vars.RELOAD_GAMES }}"
