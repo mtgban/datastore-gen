@@ -1214,10 +1214,19 @@ func main() {
 	// ones the dataset's edition and foiling name, and a card whose every
 	// row wears a pair TCGplayer has no printing for still gets its plain
 	// entry, so the card exists even where its treatments cannot be spelled.
+	//
+	// Whether a card's pitch is in its name is the catalog's to say: it sells
+	// "Strong Yield (Blue)" and "Mangle", both of which pitch.
+	pitchNamed := map[string]bool{}
+	for _, s := range singles {
+		if match := pitchInName.FindStringSubmatch(s.baseName); match != nil {
+			pitchNamed[pitchNameKey(bareName(s.baseName), match[1])] = true
+		}
+	}
 	var mintedCards, unspellable int
 	for _, number := range mintableOrder {
 		rows := mintable[number]
-		entries, unspelled := mintedEntries(rows, mintedSetCode[emit.SetCodeOf(rows[0].SetID)], emit.PlainPrinting(&catalog), displayOrder)
+		entries, unspelled := mintedEntries(rows, mintedSetCode[emit.SetCodeOf(rows[0].SetID)], emit.PlainPrinting(&catalog), displayOrder, pitchNamed)
 		cards = append(cards, entries...)
 		mintedCards += len(entries)
 		unspellable += unspelled
@@ -1269,25 +1278,41 @@ func twinKey(setCode, number, name string) string {
 	return setCode + "|" + foldPadding(number) + "|" + strings.ToLower(name)
 }
 
+// pitchNameKey is a card's name at one pitch, "strong yield|Blue".
+func pitchNameKey(name, color string) string {
+	return strings.ToLower(name) + "|" + color
+}
+
 // goldenLabel is what the catalog calls a Gold Cold Foil.
 const goldenLabel = "Golden"
 
 // mintedEntries are the entries of one collector number the catalog has no
 // product for, one per finish its rows name, and how many of the rows name a
 // finish the catalog does not have. A number whose every row names one still
-// gets its plain entry.
-func mintedEntries(rows []fabRow, setCode, plain string, displayOrder map[string]int) ([]*emit.Card, int) {
+// gets its plain entry. pitchNamed holds the cards the catalog names with
+// their pitch, by pitchNameKey.
+func mintedEntries(rows []fabRow, setCode, plain string, displayOrder map[string]int, pitchNamed map[string]bool) ([]*emit.Card, int) {
 	row := rows[0]
 	rarity := fabRarity[row.Rarity]
 	if rarity == "" && row.Rarity != "" {
 		log.Printf("dataset rarity %q on %s is not one this datastore spells", row.Rarity, row.ID)
 	}
 
-	var finishes []string
+	name, color := row.Name, pitchColors[strings.TrimSpace(row.Pitch)]
+	if pitchNamed[pitchNameKey(name, color)] {
+		name += " (" + color + ")"
+	}
+
+	var finishes, artists []string
 	var unspellable int
 	// A finish is golden where every row of it is.
 	golden := map[string]bool{}
 	for _, r := range rows {
+		for _, artist := range r.Artists {
+			if !slices.Contains(artists, artist) {
+				artists = append(artists, artist)
+			}
+		}
 		finish, known := fabFinish[r.Edition+"|"+r.Foiling]
 		if !known {
 			unspellable++
@@ -1314,11 +1339,13 @@ func mintedEntries(rows []fabRow, setCode, plain string, displayOrder map[string
 	for _, finish := range finishes {
 		entry := &emit.Card{
 			ID:            emit.IDStem(emit.QueryNumber(row.ID)) + emit.FinishSuffix(finish),
-			Name:          row.Name,
+			Name:          name,
 			SetCode:       setCode,
 			Number:        emit.QueryNumber(row.ID),
 			Rarity:        rarity,
 			Finish:        finish,
+			Pitch:         color,
+			Artist:        strings.Join(artists, " & "),
 			Image:         row.ImageURL,
 			ExternalLinks: emit.Links{FabID: row.ID},
 		}

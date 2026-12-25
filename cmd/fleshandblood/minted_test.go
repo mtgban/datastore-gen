@@ -121,7 +121,7 @@ func TestMintedEntriesSpellAGoldFoil(t *testing.T) {
 		for _, foiling := range test.foilings {
 			rows = append(rows, row(foiling))
 		}
-		entries, _ := mintedEntries(rows, "PR", "Normal", order)
+		entries, _ := mintedEntries(rows, "PR", "Normal", order, nil)
 		var got []string
 		for _, e := range entries {
 			got = append(got, e.ID+" "+e.Variant)
@@ -131,6 +131,33 @@ func TestMintedEntriesSpellAGoldFoil(t *testing.T) {
 		}
 		if !slices.Equal(got, test.want) {
 			t.Errorf("foilings %q mint %q, want %q", test.foilings, got, test.want)
+		}
+	}
+}
+
+// TestMintedEntriesCarryThePitch pins that a minted card publishes its pitch
+// and its artists, and wears the pitch in its name only where the catalog
+// names the card that way.
+func TestMintedEntriesCarryThePitch(t *testing.T) {
+	pitchNamed := map[string]bool{pitchNameKey("Strong Yield", "Blue"): true, pitchNameKey("Mangle", "Blue"): true}
+	for _, test := range []struct {
+		name, pitch     string
+		want, wantPitch string
+	}{
+		{"Strong Yield", "3", "Strong Yield (Blue)", "Blue"},
+		{"Mangle", "1", "Mangle", "Red"},
+		{"Gold", "", "Gold", ""},
+	} {
+		entries, _ := mintedEntries([]fabRow{
+			{ID: "AJV024", Name: test.name, Pitch: test.pitch, Edition: "N", Foiling: "S", Artists: []string{"A"}},
+			{ID: "AJV024", Name: test.name, Pitch: test.pitch, Edition: "N", Foiling: "S", Artists: []string{"A", "B"}},
+		}, "AJV", "Normal", nil, pitchNamed)
+		if len(entries) != 1 {
+			t.Fatalf("%s mints %d entries, want 1", test.name, len(entries))
+		}
+		if e := entries[0]; e.Name != test.want || e.Pitch != test.wantPitch || e.Artist != "A & B" {
+			t.Errorf("%s at pitch %q mints %q, pitch %q, artist %q; want %q, %q, \"A & B\"",
+				test.name, test.pitch, e.Name, e.Pitch, e.Artist, test.want, test.wantPitch)
 		}
 	}
 }
