@@ -34,10 +34,15 @@ Every product the catalog types as a card becomes a printing:
 
 An adopted printing goes by the gallery's name for its card where the
 gallery carries another printing of it (Radiance's Heartsteel Signatures,
-"Aphelios, Exalted" in the catalog, are Riot's "Aphelios"), and by the
-catalog's otherwise. An adopted or minted printing takes its card's domain:
+"Aphelios, Exalted" in the catalog, are Riot's "Aphelios"), with that
+printing's subtitle ("Exalted") and tags, and by the catalog's otherwise. An adopted or minted printing takes its card's domain:
 the one every gallery printing of its name carries, or else the catalog's `Domain`, whose "None"
 is the gallery's colorless. Without one it would read as colorless.
+
+A gallery row with no id, no name or no set, or in a set neither the gallery
+nor the catalog lists, is set aside and logged, and its product is adopted on
+the catalog's word. More than ten such rows refuse the build: that is the
+page's shape changing, not a row.
 
 The encoded output is read back one printing at a time and held to the
 checks every game shares (`internal/validate`), which refuse to publish if
@@ -62,7 +67,7 @@ build (see the [repository README](../../README.md)), so a broken upstream
 payload can never be published.
 
 This builder is deliberately standalone: it produces JSON and depends on
-nothing but the catalog reader, so a datastore change never waits on a
+nothing outside this repository but the catalog reader, so a datastore change never waits on a
 go-mtgban release. The few helpers the loader also has are duplicated here
 instead of imported.
 
@@ -74,6 +79,10 @@ go run . -tcg-catalog tcgplayer-catalog.json -o riftbound.json
 
 - `-tcg-catalog` (required) — a tcgdumper dump of TCGplayer category 89
 - `-gallery` — a saved card-gallery payload (the live gallery by default)
+- `-sealed-ids` — the list of sealed products and their store ids that
+  `mtgban/non-mtg-sealed` publishes (none by default)
+- `-upstream-cache` — a directory keeping the last gallery payload that read,
+  used when the site does not answer
 - `-o` — output file (stdout by default)
 - `-against` — the baseline to compare this build against, with
   `-against-tolerance` and `-baseline-fit`

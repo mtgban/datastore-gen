@@ -560,6 +560,9 @@ Per-game notes an agent needs:
   its number; minted sets publish no size. A gallery render listing a card
   row twice is fetched again, up to twenty times, and the build refuses one
   that never comes back clean.
+  A row naming no id, name or set, or a set neither the
+  gallery nor the catalog lists, is set aside and logged, its product adopted;
+  more than ten refuse the build.
 - **yugioh**: editions (`1st Edition`, `Unlimited`, `Limited`) are the
   finish; a rarity written into a name is the rarity; Speed Duel deck
   letters `(A)`…`(G)` stay in the name because the loader pins them
