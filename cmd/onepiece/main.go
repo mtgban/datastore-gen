@@ -92,6 +92,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"log"
@@ -1350,6 +1351,28 @@ func carryHandPrinted(rows []handCarried, cards []*emit.Card, sets map[string]*e
 // one in 2026-09.
 const preErrataShelf = " (Pre-Errata)"
 
+// preErrataLabel is what that shelf's cards are, as a variant says it.
+const preErrataLabel = "Pre-Errata"
+
+// preErrataShelves are the expansions selling a pre-errata run, by id. None
+// is a shelf renamed or gone, which costs the runs only Cardmarket sells and
+// not the game; none in a catalog no expansion of which wears one of this
+// game's set codes is another game's file, and an error.
+func preErrataShelves(expansions map[int]cardmarket.CatalogExpansion) (map[int]bool, error) {
+	shelves := map[int]bool{}
+	var ours bool
+	for id, expansion := range expansions {
+		if set, found := strings.CutSuffix(expansion.Name, preErrataShelf); found && set != "" {
+			shelves[id] = true
+		}
+		ours = ours || runSetCode.MatchString(expansion.Code)
+	}
+	if len(shelves) == 0 && !ours {
+		return nil, errors.New("no expansion wears a One Piece set code; the file is another game's")
+	}
+	return shelves, nil
+}
+
 // shelfNumberRe reads the collector number out of a Cardmarket product's
 // name ("Alvida (OP01-064)"): its number field holds the digits alone.
 var shelfNumberRe = regexp.MustCompile(`\(([A-Z]+[0-9]*-[0-9]+)\)`)
@@ -1377,14 +1400,12 @@ func mintFromCardmarket(path string, cards []*emit.Card, printed map[string][]*e
 		log.Fatalln("cardmarket catalog:", err)
 	}
 
-	shelves := map[int]string{}
-	for id, expansion := range catalog.Data.Expansions {
-		if set, found := strings.CutSuffix(expansion.Name, preErrataShelf); found && set != "" {
-			shelves[id] = strings.Trim(preErrataShelf, " ()")
-		}
+	shelves, err := preErrataShelves(catalog.Data.Expansions)
+	if err != nil {
+		log.Fatalln("cardmarket catalog:", err)
 	}
 	if len(shelves) == 0 {
-		log.Fatalln("cardmarket: the catalog holds no pre-errata shelf; either it was renamed or the file is not the One Piece one")
+		log.Printf("cardmarket: the catalog holds no shelf named %q; the pre-errata printings only it sells are not minted", preErrataShelf)
 	}
 
 	// The products a row already prices through, and the variants each
@@ -1404,7 +1425,7 @@ func mintFromCardmarket(path string, cards []*emit.Card, printed map[string][]*e
 
 	ids := make([]int, 0, len(catalog.Data.Products))
 	for id, product := range catalog.Data.Products {
-		if _, onShelf := shelves[product.ExpansionID]; onShelf {
+		if shelves[product.ExpansionID] {
 			ids = append(ids, id)
 		}
 	}
@@ -1466,8 +1487,7 @@ func mintFromCardmarket(path string, cards []*emit.Card, printed map[string][]*e
 		})
 		src := candidates[0]
 		setCode := src.SetCode
-		label := shelves[product.ExpansionID]
-		variant := strings.TrimSpace(parent + " " + label)
+		variant := strings.TrimSpace(parent + " " + preErrataLabel)
 		key := fmt.Sprintf("%s|%s|%s|%s", src.Name, number, setCode, variant)
 		if carried[key] {
 			log.Printf("cardmarket: %s %q is sold as a product now; %d stands down", number, variant, id)
@@ -1479,7 +1499,7 @@ func mintFromCardmarket(path string, cards []*emit.Card, printed map[string][]*e
 		// a hand-carried "_ct<blueprint id>", however the numbers fall.
 		finish := parentFinish(candidates, byRarity)
 		entryID := fmt.Sprintf("%s_mkm%d%s", emit.IDStem(number), id, emit.FinishSuffix(finish))
-		cards = append(cards, correctedEntry(src, entryID, number, setCode, finish, parent, label,
+		cards = append(cards, correctedEntry(src, entryID, number, setCode, finish, parent, preErrataLabel,
 			emit.Links{CardmarketID: id}, cardNames, statedOn))
 		minted++
 	}
