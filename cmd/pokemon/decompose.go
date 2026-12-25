@@ -152,10 +152,15 @@ func decompose(p tcgplayer.Product, num, year string) (single, int) {
 	// Dropped only where the card really is unnumbered, so a label saying
 	// it of a numbered card stays and can be read as the mistake it is.
 	if num == "" {
-		for i := range quals {
-			without := unnumberedRe.ReplaceAllString(quals[i].text, " ")
-			quals[i].text = strings.Join(strings.Fields(without), " ")
+		kept := quals[:0]
+		for _, q := range quals {
+			without := unnumberedRe.ReplaceAllString(q.text, " ")
+			q.text = strings.Join(strings.Fields(without), " ")
+			if q.text != "" {
+				kept = append(kept, q)
+			}
 		}
+		quals = kept
 	}
 
 	rarity := p.Extended("Rarity")

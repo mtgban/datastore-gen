@@ -27,3 +27,12 @@ func TestDecomposeTakesTheNumberOffTheName(t *testing.T) {
 		}
 	}
 }
+
+// TestDecomposeDropsAnEmptiedLabel pins that a label saying only that the
+// card is unnumbered leaves nothing behind.
+func TestDecomposeDropsAnEmptiedLabel(t *testing.T) {
+	got, _ := decompose(tcgplayer.Product{Name: "Water Energy (Unnumbered) (2005 Unnumbered)"}, "", "")
+	if len(got.quals) != 1 || got.quals[0].text != "2005" {
+		t.Errorf("labels are %q, want one, 2005", got.quals)
+	}
+}
