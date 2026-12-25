@@ -80,6 +80,11 @@ func TestPromoTypesOf(t *testing.T) {
 		// The loader reads a token as a run of the listing's words, so a label
 		// the catalog writes apart stays apart.
 		{"Portgas.D.Ace (Treasure Cup 2026) (Store)", []string{"treasurecup", "store"}, ""},
+
+		// A character's deck is a mark, and the demo deck nobody's.
+		{"Koala (Luffy Deck)", nil, "luffy deck"},
+		{"Usopp (Demo Deck 2023)", []string{"demodeck"}, ""},
+		{"Monkey.D.Luffy (Pre-Errata Demo Deck)", []string{"preerrata", "demodeck"}, ""},
 	} {
 		card := decompose(tcgplayer.Product{Name: test.product}, "")
 		quals, _, _ := splitQuals(card.quals)
