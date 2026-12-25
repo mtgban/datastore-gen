@@ -43,6 +43,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/mtgban/datastore-gen/internal/baseline"
 	"github.com/mtgban/datastore-gen/internal/build"
@@ -516,7 +517,9 @@ func adoptedCard(group tcgplayer.Group, setCode string, product tcgplayer.Produc
 // filed at R01c) says nothing the number field does not, and would cost the
 // name every storefront actually writes. A qualifier naming another set
 // ("Body Rune (Vendetta)", filed at R04b in the promotional set) is not
-// that: it says which release the rune was printed for, and stays.
+// that: it says which release the rune was printed for, and stays. Nor
+// is a bare letter ("Body Rune (B)" at 126b): the number cannot be read from
+// it, and it is all that tells a listing with no number from the plain rune.
 //
 // "Promo" on the end of a label says what the set the printing is filed
 // under already says.
@@ -545,17 +548,32 @@ func keptQualifiers(qualifiers []string, number string) []string {
 // Starter" and the catalog writes "Lux, Lady of Luminosity (Starter)" beside
 // them, so the word is the card's name rather than a promotion of it -
 // stamping it would put "Starter" in a variant as well, and a storefront
-// that named it once would have to name it twice to be found.
+// that named it once would have to name it twice to be found. The name has to
+// carry it as words of its own: "Metal" is not in "Metallic".
 func unnamedQualifiers(qualifiers []string, name string) []string {
-	folded := emit.PromoSlug(name)
 	out := make([]string, 0, len(qualifiers))
 	for _, qualifier := range qualifiers {
-		if slug := emit.PromoSlug(qualifier); slug != "" && strings.Contains(folded, slug) {
+		if slug := emit.PromoSlug(qualifier); slug != "" && namesWords(name, slug) {
 			continue
 		}
 		out = append(out, qualifier)
 	}
 	return out
+}
+
+// namesWords is whether a run of whole words of the name slugs to slug.
+func namesWords(name, slug string) bool {
+	words := strings.FieldsFunc(name, func(c rune) bool {
+		return !unicode.IsLetter(c) && !unicode.IsDigit(c) && c != '\''
+	})
+	for i := range words {
+		for j := i + 1; j <= len(words); j++ {
+			if emit.PromoSlug(strings.Join(words[i:j], " ")) == slug {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // promoParts is the qualifiers the catalog writes as one phrase and this
