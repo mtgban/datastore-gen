@@ -2,8 +2,10 @@ package vocabulary
 
 import (
 	"errors"
+	"log"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -43,6 +45,11 @@ func TestPublishedVocabulary(t *testing.T) {
 			}
 			read++
 			found := Check(printings, sets)
+			for _, group := range found.Shared {
+				// Through log, because a passing test's own log is not shown.
+				log.Printf("%s: no published field tells %s apart; published as they are",
+					game, strings.Join(group, " and "))
+			}
 			if !found.Any() {
 				return
 			}

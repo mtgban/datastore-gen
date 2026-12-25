@@ -13,6 +13,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	"github.com/mtgban/datastore-gen/internal/emit"
 )
 
 // TokenLimit is how long a promo type may read before it stops being a name
@@ -32,8 +34,13 @@ var slugRe = regexp.MustCompile(`^[a-z0-9]+$`)
 // names none of them. Listing the describing fields by hand instead is how
 // three printings of Staunch Response were reported as alike: they differ
 // in the pitch colour, and the hand-written list did not have colour in it.
+//
+// Bearer is what is sold as the printing: the TCGplayer product it names,
+// or its card's id where it names none. Two bearers alike in every fact are
+// a card listed twice; one bearer alike with itself is a builder's bug.
 type Printing struct {
 	ID         string
+	Bearer     string
 	Rarity     string
 	Finish     string
 	PromoTypes []string
@@ -84,9 +91,15 @@ type Problems struct {
 	// distinguishable, and a fact that does the telling belongs in a field
 	// rather than in prose.
 	Alike [][]string
+
+	// Shared are the groups like Alike's that a datastore publishes all the
+	// same: different products, in no more pairs than
+	// emit.SharedIdentityLimit, which is the bound the builders' own re-read
+	// holds a double listing to. They are no problem Any or Lines reports.
+	Shared [][]string
 }
 
-// Any reports whether anything was found.
+// Any reports whether anything was found that stops a publish.
 func (p Problems) Any() bool {
 	return len(p.NotSlugs)+len(p.TooLong)+len(p.RarityEchoes)+len(p.FinishEchoes)+len(p.Alike) > 0
 }
@@ -130,7 +143,7 @@ func Check(printings []Printing, sets []string) Problems {
 	var found Problems
 	published := publishedSlugs(sets)
 	seen := map[string]bool{}
-	alike := map[string][]string{}
+	alike := map[string][]Printing{}
 	var order []string
 	for _, printing := range printings {
 		for _, token := range printing.PromoTypes {
@@ -159,18 +172,46 @@ func Check(printings []Printing, sets []string) Problems {
 		if _, held := alike[identity]; !held {
 			order = append(order, identity)
 		}
-		alike[identity] = append(alike[identity], printing.ID)
+		alike[identity] = append(alike[identity], printing)
 	}
-	for _, identity := range order {
-		if len(alike[identity]) > 1 {
-			found.Alike = append(found.Alike, alike[identity])
-		}
-	}
+	found.Alike, found.Shared = split(order, alike)
 	sort.Strings(found.NotSlugs)
 	sort.Strings(found.TooLong)
 	sort.Strings(found.RarityEchoes)
 	sort.Strings(found.FinishEchoes)
 	return found
+}
+
+// split sorts the printings under each identity into the groups that stop a
+// publish and the ones it can stand: a double listing or two, never one
+// bearer twice and never more pairs than emit.SharedIdentityLimit. A pair is
+// counted once however many of its finishes collide.
+func split(order []string, alike map[string][]Printing) (refused, shared [][]string) {
+	pairs := map[[2]string]bool{}
+	for _, identity := range order {
+		group := alike[identity]
+		if len(group) < 2 {
+			continue
+		}
+		ids := make([]string, len(group))
+		bearers := map[string]bool{}
+		for i, printing := range group {
+			ids[i] = printing.ID
+			bearers[printing.Bearer] = true
+		}
+		if len(bearers) < len(group) {
+			refused = append(refused, ids)
+			continue
+		}
+		shared = append(shared, ids)
+		for _, other := range group[1:] {
+			pairs[[2]string{group[0].Bearer, other.Bearer}] = true
+		}
+	}
+	if len(pairs) > emit.SharedIdentityLimit {
+		return append(refused, shared...), nil
+	}
+	return refused, shared
 }
 
 // identity is everything a printing says about itself, as one string. Two
