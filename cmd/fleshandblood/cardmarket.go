@@ -77,14 +77,25 @@ var cardmarketPrints = handtable.New("cardmarketPrints", map[int]cardmarketPrint
 })
 
 // mintCardmarketPrints mints each of cardmarketPrints with its product's id as
-// its only price. A row a product already sells is dropped as a twin later,
-// like every minted entry.
+// its only price. A row stands down, unused, once either source prints its card
+// at its number, whatever finish it gives: a promo's number is one printing.
 func mintCardmarketPrints(cards []*emit.Card, sets map[string]*emit.Set) []*emit.Card {
+	at := func(setCode, number, name string) string {
+		return twinKey(setCode, number, bareName(name))
+	}
+	held := map[string]string{}
+	for _, entry := range cards {
+		held[at(entry.SetCode, entry.Number, entry.Name)] = entry.ID
+	}
 	var minted int
 	for _, id := range slices.Sorted(maps.Keys(cardmarketPrints.Rows())) {
 		row := cardmarketPrints.Rows()[id]
 		if sets[row.setCode] == nil {
 			log.Printf("cardmarket: %d is %s in set %s, which this build has not; not minted", id, row.number, row.setCode)
+			continue
+		}
+		if other, found := held[at(row.setCode, row.number, row.name)]; found {
+			log.Printf("cardmarket: %d is %s %q, which %s already carries; the hand row stands down", id, row.number, row.name, other)
 			continue
 		}
 		cardmarketPrints.Use(id)
