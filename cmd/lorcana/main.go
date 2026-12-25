@@ -144,6 +144,20 @@ func unlinkUnpriced(c *card, unpriced map[int]bool) int {
 	return product
 }
 
+// apartRe is the decoration of a listing that shares a card's name and number
+// and is another object: its prices must not land on the card.
+var apartRe = regexp.MustCompile(`\((?:Errata|Oversized|Serial Numbered)\b|\bExclusive\)`)
+
+// soleListing is the product of a card upstream names none for: the one
+// candidate of its name and number, 0 where there are several or the one is
+// another object.
+func soleListing(candidates []tcgplayer.Product) int {
+	if len(candidates) != 1 || apartRe.MatchString(candidates[0].Name) {
+		return 0
+	}
+	return candidates[0].ProductID
+}
+
 // foilOnly reports whether every printing a product is sold in is a foil
 // one.
 func foilOnly(printings []string) bool {
@@ -1151,8 +1165,8 @@ func main() {
 			// not publish: several candidates means we cannot tell which
 			// printing is the card's, and a wrong id silently reroutes a
 			// card's whole price history.
-			if len(candidates) == 1 {
-				asks[i] = []int{candidates[0].ProductID}
+			if id := soleListing(candidates); id != 0 {
+				asks[i] = []int{id}
 			}
 		} else {
 			// TCGplayer sometimes sells a card's foil as its own product,
