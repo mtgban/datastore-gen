@@ -76,6 +76,7 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"maps"
 	"regexp"
 	"slices"
 	"sort"
@@ -1021,7 +1022,8 @@ func main() {
 		key := fmt.Sprintf("%d|%s", group, strings.ToLower(row.Name))
 		sameName[key] = append(sameName[key], number)
 	}
-	for _, numbers := range sameName {
+	for _, key := range slices.Sorted(maps.Keys(sameName)) {
+		numbers := sameName[key]
 		if len(numbers) != 1 {
 			continue
 		}
