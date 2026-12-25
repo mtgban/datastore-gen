@@ -137,8 +137,8 @@ publish_flags() {
 # The flags each builder needs beyond the catalog, and where a measurement
 # pins them: the bucket's objects and the live upstreams alike. A builder
 # that has not grown a flag yet simply does not get it: every one is checked
-# against the source at the commit being built, so one script spans the
-# whole history rather than only its tip.
+# against the source at the commit being built, so one script spans every
+# commit since the envelope, which datastorediff reads nothing from before.
 upstream_flags() {
   local pair
   for pair in $(required_objects "$1"); do
@@ -223,7 +223,12 @@ build_at() {
   # A commit before the builder existed built nothing: measured against an
   # empty datastore, so the commit that adds a builder is measured for what
   # it published rather than skipped as unbuildable at its parent.
-  [ -d "$BUILD/cmd/$g" ] || { printf '{"cards":[],"sets":{},"sealed":[]}' > "$out"; echo "$out"; return 0; }
+  if [ ! -d "$BUILD/cmd/$g" ]; then
+    printf '{"meta":{"date":"","version":"1"},"data":{"game":"%s","sets":{},"cards":[],"sealed":[]}}' "$g" > "$out"
+    : > "$out.log"
+    echo "$out"
+    return 0
+  fi
   local args="" kv name path
   # A common flag such as -sealed-ids is defined in internal/build instead.
   for kv in $(upstream_flags "$g"); do
