@@ -30,6 +30,7 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -457,6 +458,49 @@ func canonicalNumber(number string) string {
 		trimmed = "0"
 	}
 	return prefix + trimmed
+}
+
+// setAsideLimit is how many gallery rows a build goes on without. A product
+// whose row is set aside is adopted under an id of its own, so its uuids
+// move: a cost of one card, and past a handful it is the page that changed.
+const setAsideLimit = 10
+
+// listedRows is the gallery's sets and the card rows that name an id, a name
+// and a set, beside what each of the others is. A row's set is one the
+// gallery lists or, where only the catalog has its group, one added under the
+// group's name; a row of neither, like one missing its identity, prints
+// nothing a consumer could file.
+func listedRows(sets, rows []any, groupNames map[string]string) (setItems, cardItems []any, aside []string) {
+	listed := map[string]bool{}
+	for _, raw := range sets {
+		set, _ := raw.(map[string]any)
+		id, _ := set["id"].(string)
+		if id == "" || listed[id] {
+			aside = append(aside, fmt.Sprintf("set %v (%v)", set["name"], set["id"]))
+			continue
+		}
+		if name, _ := set["name"].(string); name == "" {
+			set["name"] = cmp.Or(groupNames[id], id)
+		}
+		listed[id] = true
+		setItems = append(setItems, set)
+	}
+	for _, raw := range rows {
+		row, _ := raw.(map[string]any)
+		id, _ := row["id"].(string)
+		name, _ := row["name"].(string)
+		code := setOf(row)
+		if id == "" || name == "" || code == "" || !listed[code] && groupNames[code] == "" {
+			aside = append(aside, fmt.Sprintf("card %v (%v) in set %q", row["name"], row["id"], code))
+			continue
+		}
+		if !listed[code] {
+			listed[code] = true
+			setItems = append(setItems, map[string]any{"id": code, "name": groupNames[code]})
+		}
+		cardItems = append(cardItems, row)
+	}
+	return setItems, cardItems, aside
 }
 
 // splitQualifiers splits the trailing parenthetical qualifiers off a
@@ -1167,13 +1211,27 @@ func main() {
 	if !ok {
 		log.Fatalln("the card gallery blade carries no cards table")
 	}
-	setItems, ok := sets["items"].([]any)
-	if !ok {
+	listedSets, ok := sets["items"].([]any)
+	if !ok || len(listedSets) == 0 {
 		log.Fatalln("the gallery's sets table carries no items")
 	}
-	cardItems, ok := cards["items"].([]any)
+	listedCards, ok := cards["items"].([]any)
 	if !ok {
 		log.Fatalln("the gallery's cards table carries no items")
+	}
+	codes := emit.SetCodes(catalog.Groups)
+	groupNames := map[string]string{}
+	for _, group := range catalog.Groups {
+		groupNames[codes[group.GroupID]] = group.Name
+	}
+	setItems, cardItems, aside := listedRows(listedSets, listedCards, groupNames)
+	if len(aside) > setAsideLimit {
+		log.Fatalf("gallery: %d rows missing their identity or in a set nothing lists, more than %d; the page's shape has changed; first: %s",
+			len(aside), setAsideLimit, aside[0])
+	}
+	if len(aside) > 0 {
+		log.Printf("gallery: set aside %d rows missing their identity or in a set nothing lists: %s",
+			len(aside), strings.Join(aside, "; "))
 	}
 	cardDomains := domainsOf(cardItems)
 
@@ -1193,16 +1251,10 @@ func main() {
 	galleryByNumber := map[string]map[string]map[string]any{}
 	var galleryUnnamed int
 	for _, c := range cardItems {
-		item, ok := c.(map[string]any)
-		if !ok {
-			galleryUnnamed++
-			continue
-		}
-		set, _ := item["set"].(map[string]any)
-		value, _ := set["value"].(map[string]any)
-		setID, _ := value["id"].(string)
+		item, _ := c.(map[string]any)
+		setID := setOf(item)
 		code, _ := item["publicCode"].(string)
-		if setID == "" || code == "" {
+		if code == "" {
 			galleryUnnamed++
 			continue
 		}
@@ -1212,12 +1264,11 @@ func main() {
 		galleryByNumber[setID][numberOf(code)] = item
 	}
 	if galleryUnnamed > 0 {
-		log.Printf("gallery: %d printings name no set and number, and index nothing", galleryUnnamed)
+		log.Printf("gallery: %d printings name no number, and index nothing", galleryUnnamed)
 	}
 
 	// Process in a stable order so unchanged data produces byte-identical
 	// output (consumers cache the file by etag).
-	codes := emit.SetCodes(catalog.Groups)
 	groups := catalog.Groups
 	sort.Slice(groups, func(i, j int) bool {
 		return codes[groups[i].GroupID] < codes[groups[j].GroupID]
