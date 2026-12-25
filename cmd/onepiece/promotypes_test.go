@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/mtgban/datastore-gen/internal/emit"
 	tcgplayer "github.com/mtgban/go-tcgplayer"
 )
 
@@ -44,6 +45,10 @@ func TestElectNames(t *testing.T) {
 // TestPromoTypesOf pins what a product's labels publish: the tokens naming
 // the promotion, and the mark holding the running, the issue and the deck.
 func TestPromoTypesOf(t *testing.T) {
+	held := setNameHeads
+	defer func() { setNameHeads = held }()
+	setNameHeads = []string{emit.PromoSlug("Ultra Deck The Three Captains"), emit.PromoSlug("Starter Deck 11 Uta")}
+
 	for _, test := range []struct {
 		product  string
 		want     []string
@@ -54,6 +59,18 @@ func TestPromoTypesOf(t *testing.T) {
 		{"Kaido (CS 2023 Trophy Card) [3rd Place]", []string{"cs", "trophycard", "3rdplace"}, ""},
 		{"Nico Robin (CS26-27 Regionals Season 2 Top 16)", []string{"cs", "regional", "top16"}, "26-27 season 2"},
 		{"Tashigi (Winner Pack Vol. 3)", []string{"winnerpack"}, "vol. 3"},
+
+		// The set's name in front of the promotion, and on its own.
+		{"Backlight (Starter Deck 11: Uta Deck Battle)", []string{"deckbattle"}, "starter deck 11: uta"},
+		{"Nami (Ultra Deck: The Three Captains)", nil, "ultra deck: the three captains"},
+		// The issue behind the collection, in front of it, and around a count.
+		{"Killer (One Piece Card Game Illustration Box Vol. 8)", []string{"illustrationbox"}, "vol. 8"},
+		{"Monkey.D.Luffy (Sound Loader - Luffy Edition 2025)", []string{"soundloader"}, "luffy edition"},
+		{"Nami (Seven Warlords of the Sea Binder Set)", []string{"binderset"}, "seven warlords of the sea"},
+		{"Nami (Premium Card Collection -Leader Collection-)", []string{"premiumcardcollection"}, "leader collection"},
+		{"Nami (Premium Card Collection -Live Action Edition Vol. 2 Baroque Works-)",
+			[]string{"premiumcardcollection"}, "live action edition vol. 2 baroque works"},
+		{"Jozu (Store Championship 2023 Participation Pack Vol. 1)", []string{"storechampionship", "participationpack"}, "vol. 1"},
 	} {
 		card := decompose(tcgplayer.Product{Name: test.product}, "")
 		quals, _, _ := splitQuals(card.quals)
