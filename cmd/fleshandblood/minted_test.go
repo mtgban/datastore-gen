@@ -99,3 +99,38 @@ func TestPromoOnlySets(t *testing.T) {
 		t.Errorf("promoOnlySets = %v, want %v", got, want)
 	}
 }
+
+// TestMintedEntriesSpellAGoldFoil pins that a Gold Cold Foil is minted as the
+// catalog sells one, a Cold Foil labelled Golden, and that a cold foil beside
+// it at the number keeps the finish plain.
+func TestMintedEntriesSpellAGoldFoil(t *testing.T) {
+	order := map[string]int{"Normal": 1, "Rainbow Foil": 2, "Cold Foil": 3}
+	row := func(foiling string) fabRow {
+		return fabRow{ID: "FAB298", SetID: "FAB", Name: "Tide Flippers", Rarity: "P", Edition: "N", Foiling: foiling}
+	}
+	for _, test := range []struct {
+		foilings []string
+		want     []string
+	}{
+		{[]string{"G"}, []string{"fab298_coldfoil Golden"}},
+		{[]string{"G", "R"}, []string{"fab298_rainbowfoil ", "fab298_coldfoil Golden"}},
+		{[]string{"C", "G"}, []string{"fab298_coldfoil "}},
+		{[]string{"?"}, []string{"fab298 "}},
+	} {
+		var rows []fabRow
+		for _, foiling := range test.foilings {
+			rows = append(rows, row(foiling))
+		}
+		entries, _ := mintedEntries(rows, "PR", "Normal", order)
+		var got []string
+		for _, e := range entries {
+			got = append(got, e.ID+" "+e.Variant)
+			if golden := slices.Contains(e.PromoTypes, "golden"); golden != (e.Variant != "") {
+				t.Errorf("%s: promo types %q beside variant %q", e.ID, e.PromoTypes, e.Variant)
+			}
+		}
+		if !slices.Equal(got, test.want) {
+			t.Errorf("foilings %q mint %q, want %q", test.foilings, got, test.want)
+		}
+	}
+}
