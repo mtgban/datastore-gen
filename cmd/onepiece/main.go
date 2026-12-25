@@ -42,11 +42,10 @@
 // is unambiguous, never identity.
 //
 // The name parentheticals TCGplayer decorates products with fall into three
-// kinds, told apart per collector number: a parenthetical every product of
-// the number carries is part of the card's name (the "(Bentham)" epithets);
-// a number disambiguator ("(003)", "(OP01-003)") is dropped; whatever
-// remains is the variant label ("Alternate Art", "Manga", "SP", event
-// names) the matcher narrows on.
+// kinds: one the official list writes in the card's own name is part of the
+// name (the "(Bentham)" epithets); a number disambiguator ("(003)",
+// "(OP01-003)") is dropped; whatever remains is the variant label
+// ("Alternate Art", "Manga", "SP", event names) the matcher narrows on.
 //
 // Every product the catalog types as a card becomes an entry, and validate
 // refuses a build that left one out: a shape nobody has seen yet stops the
@@ -1719,6 +1718,57 @@ func cutCodeHead(name string, sets map[string]*emit.Set) string {
 	return name
 }
 
+// electNames moves the parentheticals that are part of a card's name into
+// its name, and counts them: those the list's own name for the number
+// writes, and those it writes for another number only.
+//
+// Bandai names the card "Miss Doublefinger(Zala)" and "Mr.2.Bon.Kurei
+// (Bentham)", and the catalog decorates the same products with the same
+// epithet, so a qualifier the list writes in parentheses for the number is
+// the card's name and any other is the printing's variant. The same epithet
+// decorates the character's every printing, so a number the list does not
+// know - P-148 is "Mr.3 (Galdino)" - takes the verdict another number
+// reached. What every product of a number shares proves nothing: P-161 is
+// sold plain and as a winner's, both wearing the event.
+func electNames(singles []single, listNames map[string][]string) (witnessed, learned int) {
+	written := func(number, qual string) bool {
+		key := "(" + epithetKey(qual) + ")"
+		return slices.ContainsFunc(listNames[number], func(name string) bool {
+			return strings.Contains(epithetKey(name), key)
+		})
+	}
+	epithets := map[string]bool{}
+	for _, s := range singles {
+		for _, q := range s.quals {
+			if written(s.number, q) {
+				epithets[q] = true
+			}
+		}
+	}
+	for i := range singles {
+		s := &singles[i]
+		if s.number == "" {
+			continue
+		}
+		listed := len(listNames[s.number]) > 0
+		var variant []string
+		for _, q := range s.quals {
+			switch {
+			case written(s.number, q):
+				witnessed++
+			case !listed && epithets[q]:
+				learned++
+			default:
+				variant = append(variant, q)
+				continue
+			}
+			s.baseName += " (" + q + ")"
+		}
+		s.quals = variant
+	}
+	return witnessed, learned
+}
+
 func main() {
 	punkCards := flag.String("punk-cards", punkCardsURL, "punk-records cards_by_id file, path or URL")
 	punkPacks := flag.String("punk-packs", punkPacksURL, "punk-records packs file, path or URL")
@@ -1831,11 +1881,6 @@ func main() {
 	log.Printf("singles: %d kept (%d with no number, carried on the product id: %s)",
 		len(singles), unnumberedDON+len(numberless), byProductID)
 
-	// Per collector number: a qualifier every product of the number carries
-	// is part of the name (the "(Bentham)" epithets), not a variant. A
-	// number with a single product cannot make that call alone, so the
-	// epithets learned from the multi-product numbers decide for it — the
-	// same epithet decorates the character's every printing.
 	byNumber := map[string][]*single{}
 	for i := range singles {
 		// Unnumbered products are unrelated cards, not one card's printings.
@@ -1844,115 +1889,14 @@ func main() {
 		}
 		byNumber[singles[i].number] = append(byNumber[singles[i].number], &singles[i])
 	}
-	// Which parentheticals are part of a card's name is the list's to say.
-	// Bandai names the card "Miss Doublefinger(Zala)" and "Mr.2.Bon.Kurei
-	// (Bentham)", and the catalog decorates the same products with the same
-	// epithet, so a qualifier that appears in parentheses in the list's
-	// name for the number is the card's name and any other is the
-	// printing's variant. The vote below, a qualifier every product of a
-	// number carries, is kept for the numbers the list does not name. It
-	// was right on the epithets and wrong on the promos: a promo number
-	// sold plain and as "[Winner]", both wearing the event, was named after
-	// the event - "Smoker (Pre-Release)", "Monkey.D.Luffy (4th Anniversary)"
-	// - which the list names plainly. Measured before it was written: of
-	// the 109 parentheticals in names today, the list witnesses 97, does
-	// not know the number of 6, and names the card plainly on the 6 that
-	// were wrong.
-	witnessed := func(number, qual string) (bool, bool) {
-		names := punkNames[number]
-		if len(names) == 0 {
-			return false, false
-		}
-		key := "(" + epithetKey(qual) + ")"
-		for _, name := range names {
-			if strings.Contains(epithetKey(name), key) {
-				return true, true
-			}
-		}
-		return false, true
-	}
-	var witnessedNames, votedNames int
-	// What the list has witnessed anywhere is a name everywhere: the same
-	// epithet decorates the character's every printing, and the promo
-	// numbers the list does not know - P-148 is "Mr.3 (Galdino)" - take
-	// the verdict its Romance Dawn printing reached.
-	nameParens := map[string]bool{}
-	for i := range singles {
-		for _, q := range singles[i].quals {
-			if named, _ := witnessed(singles[i].number, q); named {
-				nameParens[q] = true
-			}
-		}
-	}
 	for _, bucket := range byNumber {
 		sort.Slice(bucket, func(i, j int) bool {
 			return bucket[i].product.ProductID < bucket[j].product.ProductID
 		})
-		if len(bucket) < 2 || len(punkNames[bucket[0].number]) > 0 {
-			continue
-		}
-		common := map[string]int{}
-		for _, s := range bucket {
-			for _, q := range s.quals {
-				common[q]++
-			}
-		}
-		for q, n := range common {
-			if n == len(bucket) {
-				nameParens[q] = true
-			}
-		}
 	}
-	for _, bucket := range byNumber {
-		// Decide before mutating: the membership test must read every
-		// product's original qualifiers, not the ones a fold already moved.
-		isName := map[string]bool{}
-		if len(punkNames[bucket[0].number]) > 0 {
-			for _, s := range bucket {
-				for _, q := range s.quals {
-					if named, _ := witnessed(s.number, q); named {
-						isName[q] = true
-						witnessedNames++
-					}
-				}
-			}
-		} else if len(bucket) < 2 {
-			for _, q := range bucket[0].quals {
-				isName[q] = nameParens[q]
-				if isName[q] {
-					votedNames++
-				}
-			}
-		} else {
-			common := map[string]int{}
-			for _, s := range bucket {
-				for _, q := range s.quals {
-					common[q]++
-				}
-			}
-			for q, n := range common {
-				isName[q] = n == len(bucket)
-				if isName[q] {
-					votedNames += n
-				}
-			}
-		}
-		for _, s := range bucket {
-			var name, variant []string
-			name = append(name, s.baseName)
-			for _, q := range s.quals {
-				if isName[q] {
-					name = append(name, "("+q+")")
-				} else {
-					variant = append(variant, q)
-				}
-			}
-			s.baseName = strings.Join(name, " ")
-			s.quals = variant
-		}
-	}
-	log.Printf("names: %d parentheticals kept in a name on the list's word, %d by the vote where the list names no card",
-		witnessedNames, votedNames)
+	witnessedNames, learnedNames := electNames(singles, punkNames)
+	log.Printf("names: %d parentheticals kept in a name on the list's word, %d where it names no card but witnesses the epithet on another",
+		witnessedNames, learnedNames)
 
 	// A season in front of what it handed out is two labels. The catalog
 	// repeats the season on every pack of it, so a celebration pack of one
