@@ -26,7 +26,7 @@ func (q qual) String() string {
 }
 
 // single is one card product, its name split into the base name, the
-// qualifiers still up for election, and the ones dropped for restating the
+// qualifiers that may be variant labels, and the ones dropped for restating the
 // number or the rarity — kept around so the collision guard can take a drop
 // back.
 type single struct {
@@ -83,15 +83,9 @@ func qualNameKey(base, qual string) string {
 // Secret Machine)". Everything else the catalog hangs off a name belongs to
 // the printing.
 //
-// This used to be an election: a qualifier every product of a (group,
-// number) bucket carried was taken to be part of the card, on the reasoning
-// that what tells none of them apart cannot be telling them apart. The
-// reasoning does not survive contact with upstream. Of the 549 entries whose
-// names the election had spelled with a parenthetical, tcgdex carries the
-// parenthetical on none, the bare name on 500, and a name differing only in
-// how an EX is hyphenated on the other 49 - so every name it ever made was
-// a name no card prints. "Prerelease" was 302 of them and "Team Plasma" 196,
-// neither of which appears in any of tcgdex's 23,546 names.
+// What every product of a number carries is no evidence: of the 549 entries
+// whose products all wear one parenthetical, tcgdex has it in the name of
+// none. "Prerelease" is 302 of them and "Team Plasma" 196.
 //
 // Upstream is asked rather than a vocabulary kept because a vocabulary has
 // to be guessed at, and which parentheticals belong to a name is a fact
