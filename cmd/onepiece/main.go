@@ -575,8 +575,7 @@ const releaseEvent = "release event"
 // instalment.
 var shelfHeads = handtable.NewList("shelfHeads",
 	"premium card collection", "official playmat", "sound loader",
-	"special goods set", "illustration box", "learn together deck set",
-	"ultra deck", "tin pack set",
+	"special goods set", "illustration box", "tin pack set",
 )
 
 // shelfTails are the products a label names after what it collects: "Seven
