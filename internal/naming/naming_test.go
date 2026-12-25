@@ -58,3 +58,19 @@ func TestProvenanceIsWholeWords(t *testing.T) {
 		}
 	}
 }
+
+// TestSplitRun pins that a decoration of the number's own run comes off the
+// name whatever it counts, and that a model number stays.
+func TestSplitRun(t *testing.T) {
+	for _, test := range []struct{ name, number, want string }{
+		{"Soul - ESOUL-015 (Masters League 1st Place)", "ESOUL-014", "Soul"},
+		{"Soul - ESOUL-014 (Masters League 1st Place)", "ESOUL-014", "Soul"},
+		{"Lamball - EPR-002S", "EPR-001S", "Lamball"},
+		{"Gundam - RX-78", "GD01-001", "Gundam - RX-78"},
+		{"Soul - ESOUL-015", "", "Soul - ESOUL-015"},
+	} {
+		if got, _ := Split(test.name, test.number); got != test.want {
+			t.Errorf("Split(%q, %q) = %q, want %q", test.name, test.number, got, test.want)
+		}
+	}
+}
