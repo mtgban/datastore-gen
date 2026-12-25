@@ -674,7 +674,7 @@ type card struct {
 // oneCardPerPrinting leaves one card per printing, which upstream's
 // fullIdentifier names ("26/P2 • EN • 7"). Two cards under one are the same
 // printing under two names, as Vaiana is Moana's in Europe, and the card with
-// the lower id is kept. It returns the cards kept, in their order, and the
+// the lower of upstream's ids is kept. It returns the cards kept, in their order, and the
 // ones skipped.
 func oneCardPerPrinting(items []any) ([]any, []string) {
 	first := map[string]int{}
@@ -685,7 +685,9 @@ func oneCardPerPrinting(items []any) ([]any, []string) {
 		if printing == "" || !ok {
 			continue
 		}
-		if kept, seen := first[printing]; !seen || id < kept {
+		// A negative id is one oneCardPerID spelled for a repeat, and gives
+		// way to upstream's own
+		if kept, seen := first[printing]; !seen || kept < 0 && id > 0 || (id > 0) == (kept > 0) && id < kept {
 			first[printing] = id
 		}
 	}
@@ -708,8 +710,8 @@ func oneCardPerPrinting(items []any) ([]any, []string) {
 // printing's uuid is spelled from, so two cards under one would share the
 // first card's uuids and its prices, and validate refuses the build.
 //
-// A card repeated exactly is dropped: it is the same card twice, and no
-// field of it is lost. A different card under an id already taken is kept,
+// A card repeated exactly is dropped, and so is one naming the first's own
+// product: it is the same card twice, whatever text of it changed. A different card under an id already taken is kept,
 // on the id spelled from its own product, the way a minted product's is;
 // one naming no product is dropped, since nothing prices it, and so is one
 // whose product an earlier repeat was already carried on. It returns the
@@ -748,6 +750,11 @@ func oneCardPerID(items []any) ([]any, []string) {
 		product, _ := links["tcgPlayerId"].(float64)
 		if product == 0 {
 			repeats = append(repeats, fmt.Sprintf("%d named by a second card with no product, dropped", id))
+			continue
+		}
+		firstLinks, _ := seen["externalLinks"].(map[string]any)
+		if held, _ := firstLinks["tcgPlayerId"].(float64); held == product {
+			repeats = append(repeats, fmt.Sprintf("%d repeated with other text, the first kept", id))
 			continue
 		}
 		minted := mintedID(int(product))

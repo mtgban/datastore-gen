@@ -59,3 +59,24 @@ func TestOneCardPerPrintingKeepsTheLowerID(t *testing.T) {
 		t.Errorf("kept %v, skipped %q; want Moana and Maui kept, Vaiana skipped", kept, skipped)
 	}
 }
+
+// TestARepeatLeavesTheCardItsID pins that a card listed again with some text
+// changed keeps the first's id, whether the repeat names the same product or
+// another under the same printing.
+func TestARepeatLeavesTheCardItsID(t *testing.T) {
+	for _, product := range []int{506150, 506151} {
+		first := lorcanaCard(100, "Vicious Betrayal", 506150)
+		again := lorcanaCard(100, "Vicious Betrayal", product)
+		first["fullIdentifier"], again["fullIdentifier"] = "99/204 • EN • 1", "99/204 • EN • 1"
+		again["flavorText"] = "changed"
+		kept, _ := oneCardPerID([]any{first, again})
+		kept, _ = oneCardPerPrinting(kept)
+		if len(kept) != 1 {
+			t.Fatalf("product %d: kept %d cards, want 1", product, len(kept))
+		}
+		card, _ := kept[0].(map[string]any)
+		if id, _ := cardID(card["id"]); id != 100 {
+			t.Errorf("product %d: the card kept is %d, want 100", product, id)
+		}
+	}
+}
