@@ -34,6 +34,11 @@ site's MKMTrend showed $24.05 for a card Cardmarket trends at €130.
 **P-135.** Both products' wording reached the plain Release Event row.
 Only one price survived there, and the Winner row went unpriced.
 
+**ST03-001 Crocodile.** 288266 is pictured with the corrected text, "Return
+up to 1 Character", which is Cardmarket 691052. CardTrader files 288266 on
+the pre-errata's blueprint (245295, Cardmarket 894479), so the bridge still
+sends that product to the corrected row until go-mtgban corrects the link.
+
 ## Event prints with no TCGplayer id on CardTrader
 
 These 66 products were all unpriced on go-mtgban master's walk: 31 refused, 27
