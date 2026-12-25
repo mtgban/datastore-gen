@@ -998,7 +998,11 @@ func decompose(p tcgplayer.Product, num string) single {
 // Print Errata" printings are, and all 13 of them are the catalog's. A
 // blueprint with no collector number is a sealed product, not a printing.
 // The Revision Pack Usopp (266511) is carried all the same: its TCGplayer
-// id is CardTrader's mistake, the Demo Deck card's product (602792).
+// id is CardTrader's mistake, the Demo Deck card's product (602792). So is
+// the pre-errata Crocodile (245295): its id, 288266, is the corrected card.
+//
+// ST01-001 is the other way round: TCGplayer pictures the first run, so the
+// row carried here is the corrected one.
 //
 // The PRB01 "Reprint" rows with no blueprint are the regular prints of The
 // Best that the catalog sells only the special arts of: 52 of the 104
@@ -1040,9 +1044,8 @@ type handCarried struct {
 	// none: with no TCGplayer id, this is the only id it can be priced by.
 	// It is matched off Cardmarket's pre-errata shelf by number and art, as
 	// CardTrader's own link misses ten and names the regular Sanji (690809)
-	// for OP01-013's. A product either of two runs could be, and CardTrader
-	// links to neither, is left off both (Bepo, Officer Agents, OP01-002's
-	// plain Law).
+	// for OP01-013's. Where the shelf sells one of two runs, its picture
+	// says which: Bepo, Officer Agents and OP01-002's plain Law are Alpha.
 	cardmarket int
 	// blueprint is CardTrader's own id for the printing, which the entry's
 	// uuid is minted from so it cannot collide with a product id. It is 0
@@ -1054,7 +1057,7 @@ type handCarried struct {
 }
 
 var handCarriedPrintings = []handCarried{
-	{"OP01-002", "", "", "Alpha Pre-Errata", "", 0, 277476},
+	{"OP01-002", "", "", "Alpha Pre-Errata", "", 768136, 277476},
 	{"OP01-002", "", "", "Beta Pre-Errata", "", 0, 277470},
 	{"OP01-002", "Parallel", "", "Alpha Pre-Errata", "", 755413, 277478},
 	{"OP01-002", "Parallel", "", "Beta Pre-Errata", "", 0, 277477},
@@ -1089,7 +1092,7 @@ var handCarriedPrintings = []handCarried{
 	{"OP01-047", "Parallel", "", "Alpha Pre-Errata", "", 755418, 277403},
 	{"OP01-047", "Parallel", "", "Beta Pre-Errata", "", 0, 277451},
 	{"OP01-047", "", "PRB01", "Reprint", "", 799202, 0},
-	{"OP01-049", "", "", "Alpha Pre-Errata", "", 0, 277562},
+	{"OP01-049", "", "", "Alpha Pre-Errata", "", 768161, 277562},
 	{"OP01-049", "", "", "Beta Pre-Errata", "", 0, 277563},
 	{"OP01-051", "", "", "Pre-Errata", "", 768163, 244690},
 	{"OP01-051", "Parallel", "", "Pre-Errata", "", 768164, 244691},
@@ -1102,7 +1105,7 @@ var handCarriedPrintings = []handCarried{
 	{"OP01-070", "", "", "Pre-Errata", "", 755421, 244687},
 	{"OP01-070", "Parallel", "", "Pre-Errata", "", 755422, 244688},
 	{"OP01-071", "", "", "Pre-Errata", "", 768174, 244689},
-	{"OP01-087", "", "", "Alpha Pre-Errata", "", 0, 277564},
+	{"OP01-087", "", "", "Alpha Pre-Errata", "", 768180, 277564},
 	{"OP01-087", "", "", "Beta Pre-Errata", "", 0, 277565},
 	{"OP01-093", "", "", "Pre-Errata", "", 768185, 277566},
 	{"OP01-093", "Parallel", "", "Pre-Errata", "", 755423, 277545},
@@ -1112,6 +1115,7 @@ var handCarriedPrintings = []handCarried{
 	{"OP01-097", "Parallel", "", "Pre-Errata", "", 755425, 277559},
 	{"OP01-112", "", "", "Pre-Errata", "", 768192, 255423},
 	{"OP01-119", "", "", "Pre-Errata", "", 768197, 323775},
+	{"OP02-002", "Alternate Art", "", "Pre-Errata", "", 867238, 0},
 	{"OP02-015", "", "PRB01", "Reprint", "", 818014, 0},
 	{"OP02-089", "", "PRB01", "Reprint", "", 818016, 0},
 	{"OP02-117", "", "PRB01", "Reprint", "", 818018, 0},
@@ -1150,12 +1154,15 @@ var handCarriedPrintings = []handCarried{
 	{"OP06-106", "", "PRB01", "Reprint", "", 818060, 0},
 	{"OP06-110", "", "PRB01", "Reprint", "", 818061, 0},
 	{"OP06-114", "", "PRB01", "Reprint", "", 818062, 0},
+	{"OP07-109", "", "", "Misprint", "", 867298, 389844},
 	{"OP11-012", "", "LT01", "Luffy Deck", "", 852813, 354026},
 	{"OP13-077", "", "", "Pre-Errata", "", 0, 354998},
 	{"OP13-119", "Wanted Poster", "", "Pre-Errata", "", 857345, 354999},
+	{"ST01-001", "", "", "Corrected Text", "", 690965, 318404},
 	{"ST01-006", "", "PRB01", "Reprint", "", 818065, 0},
 	{"ST01-014", "", "PRB01", "Reprint", "", 818066, 0},
 	{"ST02-004", "", "PRB01", "Reprint", "", 818067, 0},
+	{"ST03-001", "", "", "Pre-Errata", "", 894479, 245295},
 	{"ST03-005", "", "PRB01", "Reprint", "", 818068, 0},
 	{"ST03-008", "", "PRB01", "Reprint", "", 818069, 0},
 	{"ST03-009", "", "", "Alpha Pre-Errata", "", 0, 320712},
@@ -1555,6 +1562,8 @@ var productCardmarketIDs = map[int]int{
 	// was priced with the Dash Pack's trend (€20 against its own €130).
 	712033: 874419, // Dash Pack 2025
 	623070: 821356, // Illustration Box Vol. 1 Textured Foil
+	// Crocodile ST03-001, the corrected text its TCGplayer picture shows.
+	288266: 691052,
 	// Monkey.D.Luffy P-135: both products landed on the plain row by wording.
 	697483: 888110, // OP16 Release Event
 	697484: 888111, // OP16 Release Event Winner
