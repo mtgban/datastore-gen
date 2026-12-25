@@ -466,28 +466,30 @@ func promoWhen(label string) (rest, dated, year, month string) {
 	return strings.Join(strings.Fields(rest), " "), dated, year, month
 }
 
-// markLeft is what a label said that its promo type did not take: the count
-// of which running this is, and the words the fold dropped off the end.
+// markLeft is what a label said that its promo types did not take, in the
+// label's own words and order: the counts promoWhen cut out of it to leave
+// rest, and the issue standing before or after the types in rest.
 //
-// It is the label's own words in the label's own order, minus the ones the
-// token took, because the mark is a fact and not a wording this build
-// invents. "Premium Card Collection -Best Selection Vol. 1-" is a token
-// naming the collection and a mark saying which issue, and a listing naming
-// the issue is naming that printing and no other.
-func markLeft(dated, stem string) string {
-	taken := map[string]int{}
-	for _, word := range strings.Fields(stem) {
-		taken[word]++
-	}
+// "Premium Card Collection -Best Selection Vol. 1-" is a token naming the
+// collection and a mark saying which issue, and a listing naming the issue
+// is naming that printing and no other.
+func markLeft(dated, rest, before, after string) string {
+	words := strings.Fields(rest)
+	first := len(strings.Fields(before))
+	last := len(words) - len(strings.Fields(after))
 	var kept []string
+	var at int
 	for _, word := range strings.Fields(dated) {
-		if taken[word] > 0 {
-			taken[word]--
-			continue
+		if at < len(words) && word == words[at] {
+			at++
+			if at > first && at <= last {
+				continue
+			}
 		}
 		kept = append(kept, word)
 	}
-	return strings.Join(kept, " ")
+	// The dash that joined the issue to its collection goes with it.
+	return strings.Trim(strings.Join(kept, " "), " -")
 }
 
 // promoReleaseDate is the date a year states, published only where the set
@@ -621,15 +623,9 @@ func cutSlug(label, want string) (rest string, opens bool) {
 }
 
 // splitLabel cuts a label at its seam: the promotions it names, and the
-// issue it names them for. This replaced a cut at a length, which took a
-// promotion's first two words whatever they were and left the rest as a
-// mark: "Super Leader Alternate Art" came out as "superleaderalternate" with
-// "art" for a mark, and "Online Regional Finalist Card Set" four different
-// ways depending on what stood in front of it. A long name that names one
-// thing stays one token; the vocabulary check holds a long token against
-// the sets, not against a ruler.
-func splitLabel(label string) (stems []string, issue string) {
-	label = strings.TrimPrefix(label, gameName)
+// words before and after them that say which issue it names them for. A long
+// name that names one thing stays one token.
+func splitLabel(label string) (stems []string, before, after string) {
 	for _, name := range setNameHeads {
 		// A label that is a set's name and nothing else says which
 		// product reprinted the card - "Ultra Deck: The Three Captains" on
@@ -640,33 +636,33 @@ func splitLabel(label string) (stems []string, issue string) {
 			continue
 		}
 		if rest == "" {
-			return nil, label
+			return nil, label, ""
 		}
-		label = rest
+		before, label = strings.TrimSuffix(label, rest), rest
 		break
 	}
 	if rest := strings.TrimPrefix(label, releaseEvent+" "); rest != label && rest != "" {
 		if rest == "pack" {
 			rest = "event pack"
 		}
-		return []string{releaseEvent, rest}, ""
+		return []string{releaseEvent, rest}, before, ""
 	}
 	for _, shelf := range shelfHeads.Items() {
 		if rest, ok := strings.CutPrefix(label, shelf); ok && strings.HasPrefix(rest, " ") {
 			shelfHeads.Use(shelf)
-			return []string{shelf}, rest[1:]
+			return []string{shelf}, before, rest[1:]
 		}
 	}
 	for _, shelf := range shelfTails.Items() {
 		if strings.HasSuffix(label, " "+shelf) {
 			shelfTails.Use(shelf)
-			return []string{shelf}, strings.TrimSuffix(label, " "+shelf)
+			return []string{shelf}, before + strings.TrimSuffix(label, shelf), ""
 		}
 	}
 	if m := packSeam.FindStringSubmatch(label); m != nil {
-		return []string{m[1], m[2]}, ""
+		return []string{m[1], m[2]}, before, ""
 	}
-	return []string{label}, ""
+	return []string{label}, before, ""
 }
 
 // noteWhen keeps what promoTypesOf took off the labels, for datePrintings
@@ -794,13 +790,14 @@ func promoTypesOf(name string, quals []string, cardNames map[string]bool) (kept 
 		if rest == "" {
 			continue
 		}
-		stems, _ := splitLabel(rest)
+		rest, dated = strings.TrimPrefix(rest, gameName), strings.TrimPrefix(dated, gameName)
+		stems, before, after := splitLabel(rest)
 		// Everything the tokens did not take is the mark: the count of
 		// which running this is, and the issue of a collection issued more
 		// than once. Setting the second aside for the collision guard alone
 		// published nothing for the printings that did not collide, so a
 		// listing naming the issue had no issue to name.
-		if of := markLeft(dated, strings.Join(stems, " ")); of != "" {
+		if of := markLeft(dated, rest, before, after); of != "" {
 			instalments = append(instalments, of)
 		}
 		for _, stem := range stems {
