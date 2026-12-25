@@ -657,6 +657,16 @@ var latinAccents = strings.NewReplacer(
 	"ñ", "n", "ç", "c",
 )
 
+// joinKey is what a card and a product are matched by: the name and the
+// collector number. A name alone says too little to cross sets by, so one with
+// no number is matched within its own.
+func joinKey(name, number, setCode string) string {
+	if number == "" {
+		return normalizeName(name) + "|in " + setCode
+	}
+	return normalizeName(name) + "|" + number
+}
+
 // normalizeName reduces a card name to what the two sources share: the
 // part before any parenthetical, lower-cased, accents folded, letters and
 // digits only.
@@ -831,7 +841,11 @@ func decodeCard(item any) (card, bool) {
 	}
 	name, _ := raw["fullName"].(string)
 	setCode, _ := raw["setCode"].(string)
-	num, _ := raw["number"].(float64)
+	// A card printing no number has none, which is not a 0
+	var num string
+	if n, numbered := raw["number"].(float64); numbered {
+		num = strconv.Itoa(int(n))
+	}
 	if name == "" || setCode == "" {
 		return card{}, false
 	}
@@ -859,7 +873,7 @@ func decodeCard(item any) (card, bool) {
 		links:     links,
 		fullName:  name,
 		setCode:   setCode,
-		number:    strconv.Itoa(int(num)),
+		number:    num,
 		tcgID:     int(id),
 		foilTypes: foilTypes,
 	}, true
@@ -1129,19 +1143,18 @@ func main() {
 	// the group, because TCGplayer files promotional printings in their own
 	// groups (DLPC, D23, D100) while LorcanaJSON files them under the set
 	// they belong to, so the group never lines up for exactly the cards
-	// that need the most help.
+	// that need the most help. A product with no number is the exception, and
+	// keys on its group's code.
+	//
+	// TCGplayer abbreviates a Lorcana set by LorcanaJSON's own id ("1", "Q1"),
+	// so a card or sealed product lands in the set upstream calls it.
+	codes := emit.SetCodes(catalog.Groups)
 	unclaimed := map[string][]tcgplayer.Product{}
 	for _, product := range catalog.Products {
 		if !cardProducts[product.ProductID] || claimed[product.ProductID] {
 			continue
 		}
-		num := product.Extended("Number")
-		if num == "" {
-			// An unnumbered single (puzzle inserts, lore cards): nothing
-			// to identify it by, and the matcher has no concept for it.
-			continue
-		}
-		key := normalizeName(product.Name) + "|" + number(num)
+		key := joinKey(product.Name, number(product.Extended("Number")), codes[product.GroupID])
 		unclaimed[key] = append(unclaimed[key], product)
 	}
 	// Stable order, so unchanged data keeps producing byte-identical output.
@@ -1159,7 +1172,7 @@ func main() {
 	asks := make([][]int, len(cards))
 	askedBy := map[int]int{}
 	for i, c := range cards {
-		candidates := unclaimed[normalizeName(c.fullName)+"|"+c.number]
+		candidates := unclaimed[joinKey(c.fullName, c.number, c.setCode)]
 		if c.tcgID == 0 {
 			// Only an unambiguous match may stand in for an id upstream did
 			// not publish: several candidates means we cannot tell which
@@ -1296,9 +1309,6 @@ func main() {
 	sort.Slice(mintable, func(i, j int) bool {
 		return mintable[i].ProductID < mintable[j].ProductID
 	})
-	// TCGplayer abbreviates a Lorcana set by LorcanaJSON's own id ("1", "Q1"),
-	// so a minted card or sealed product lands in the set upstream calls it.
-	codes := emit.SetCodes(catalog.Groups)
 	cardmarketIDs, reports := mintedCardmarket(mintable, cards)
 	log.Printf("hand-carried Cardmarket ids for minted cards: %s", strings.Join(reports, "; "))
 	mintedByGroup := map[string]int{}
@@ -1381,6 +1391,9 @@ func main() {
 		number, published := item["number"].(float64)
 		if published {
 			item["number"] = strconv.Itoa(int(number))
+		} else if item["number"] == nil {
+			// Upstream writes a null for a card printing none
+			delete(item, "number")
 		}
 		total := printedTotal(item)
 		if total == "" {
