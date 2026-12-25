@@ -454,11 +454,8 @@ var spacedNumberRe = regexp.MustCompile(`(?i)\b(Vol\.|WCS|Mission)(\d)`)
 // evidence: the five products are called "Store Tournament Participation
 // Pack 01" through 05, while the singles say "Participant" on the first
 // four and "Participation" on the fifth. The pack has one name.
-//
-// "SDCC" is the convention the other printing of it spells out.
 var spelledQual = strings.NewReplacer(
 	"Participant Pack", "Participation Pack",
-	"SDCC", "San Diego Comic-Con",
 )
 
 // romanNumerals spell the way upstream writes a numeral the catalog writes

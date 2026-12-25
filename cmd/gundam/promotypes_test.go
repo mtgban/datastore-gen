@@ -23,3 +23,16 @@ func TestNamedPromotions(t *testing.T) {
 		}
 	}
 }
+
+// TestPromoAbbrevs pins that the two spellings of San Diego Comic-Con are
+// one promo type, and that the promoAbbrevs row is what makes them one.
+func TestPromoAbbrevs(t *testing.T) {
+	for _, tag := range []string{"sdcc 2025", "san diego comic-con 2025"} {
+		if got := generalPromotion(tag); got != "san diego comic-con" {
+			t.Errorf("generalPromotion(%q) = %q", tag, got)
+		}
+	}
+	if got := promoTypesOf([]string{"SDCC 2025"}); !slices.Equal(got, []string{"san diego comic-con"}) {
+		t.Errorf("promoTypesOf(SDCC 2025) = %q", got)
+	}
+}
