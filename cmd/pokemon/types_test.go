@@ -33,3 +33,30 @@ func TestTypesOf(t *testing.T) {
 		}
 	}
 }
+
+// TestSharesName pins which name a product's tcgdex card has to wear: any
+// spelling of the product's own, and not the card the promo set numbers alike.
+func TestSharesName(t *testing.T) {
+	for _, test := range []struct {
+		ours, theirs string
+		want         bool
+	}{
+		{"Alakazam Star", "Alakazam ☆", true},
+		{"Flabebe", "Flabébé", true},
+		{"Farfetch'd", "Farfetch’d", true},
+		{"Imposter Professor Oak", "Impostor Professor Oak", true},
+		{"Fire Energy", "Basic Fire Energy", true},
+		{"Horror P Energy", "Horror Psychic Energy", true},
+		{"Unit Energy GRW", "Unit Energy GrassFireWater", true},
+		{"M Lucario EX", "M Lucario-EX", true},
+		{"Dark Gyarados", "Mew", false},
+		{"Pichu", "Championship Arena", false},
+		{"Basic Lightning Energy", "Dartrix", false},
+		{"Mew", "Mewtwo", false},
+		{"Pikachu ex", "Raichu ex", false},
+	} {
+		if got := sharesName(test.ours, test.theirs); got != test.want {
+			t.Errorf("sharesName(%q, %q) = %v, want %v", test.ours, test.theirs, got, test.want)
+		}
+	}
+}
