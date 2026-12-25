@@ -1178,8 +1178,9 @@ var handCarriedPrintings = []handCarried{
 
 // promoPrint is a promo Cardmarket sells and TCGplayer does not: a prize,
 // a pack or a collaboration printing a card again under its own stamp or
-// art. It takes the card's facts from any printing of its number and is
-// sold on the promo shelf, with a picture of its own.
+// art. It takes the card's facts from any printing of its number, or from
+// promoOnly where there is none, and is sold on the promo shelf, with a
+// picture of its own.
 type promoPrint struct {
 	// number is the card's collector number.
 	number string
@@ -1228,6 +1229,41 @@ var promoPrints = []promoPrint{
 	// The reprint with the full stop after [Rush]; the catalog's is without.
 	{"P-001", "Promotion Pack 2022 | Corrected Text", "Normal", "", 690375, 374656},
 	{"P-099", "OPTCG x Nike Promo", "Foil", "show_409643-monkey-d-luffy-optcg-x-nike-promo-one-piece-promos.webp", 923864, 409643},
+	{"P-122", "Premium Card Collection Ace & Sabo & Luffy", "Foil", "show_405594-ace-sabo-luffy-premium-card-collection-ace-sabo-luffy-premium-card-collection.jpg", 901287, 405594},
+	{"P-123", "Premium Card Collection Ace & Sabo & Luffy", "Foil", "show_405595-edward-newgate-premium-card-collection-ace-sabo-luffy-premium-card-collection.jpg", 901288, 405595},
+	{"P-124", "Premium Card Collection Ace & Sabo & Luffy", "Foil", "show_405592-curly-dadan-premium-card-collection-ace-sabo-luffy-premium-card-collection.jpg", 901289, 405592},
+	{"P-125", "Premium Card Collection Ace & Sabo & Luffy", "Foil", "show_405596-koby-premium-card-collection-ace-sabo-luffy-premium-card-collection.jpg", 901290, 405596},
+	{"P-126", "Premium Card Collection Ace & Sabo & Luffy", "Foil", "show_405597-sabo-premium-card-collection-ace-sabo-luffy-premium-card-collection.jpg", 901291, 405597},
+	{"P-127", "Premium Card Collection Ace & Sabo & Luffy", "Foil", "show_405598-shanks-premium-card-collection-ace-sabo-luffy-premium-card-collection.jpg", 901292, 405598},
+	{"P-128", "Premium Card Collection Ace & Sabo & Luffy", "Foil", "show_405599-portgas-d-ace-premium-card-collection-ace-sabo-luffy-premium-card-collection.jpg", 901293, 405599},
+	{"P-129", "Premium Card Collection Ace & Sabo & Luffy", "Foil", "show_405600-makino-premium-card-collection-ace-sabo-luffy-premium-card-collection.jpg", 901294, 405600},
+	{"P-130", "Premium Card Collection Ace & Sabo & Luffy", "Foil", "show_405601-monkey-d-garp-premium-card-collection-ace-sabo-luffy-premium-card-collection.jpg", 901295, 405601},
+	{"P-131", "Premium Card Collection Ace & Sabo & Luffy", "Foil", "show_405602-monkey-d-dragon-premium-card-collection-ace-sabo-luffy-premium-card-collection.jpg", 901296, 405602},
+	{"P-132", "Premium Card Collection Ace & Sabo & Luffy", "Foil", "show_405603-monkey-d-luffy-premium-card-collection-ace-sabo-luffy-premium-card-collection.jpg", 901297, 405603},
+	{"P-133", "Premium Card Collection Ace & Sabo & Luffy", "Foil", "show_405604-yamato-premium-card-collection-ace-sabo-luffy-premium-card-collection.jpg", 901298, 405604},
+	{"P-134", "Premium Card Collection Ace & Sabo & Luffy", "Foil", "show_405605-serial-dine-and-dashers-premium-card-collection-ace-sabo-luffy-premium-card-collection.jpg", 901299, 405605},
+	// The holo version is lettered in gold.
+	{"P-159", "29th Anniversary Edition", "Normal", "show_399320-monkey-d-luffy-non-holo-29th-anniversary-edition-promos.png", 896414, 399320},
+	{"P-159", "29th Anniversary Edition | Premium Holo", "Foil", "show_399321-monkey-d-luffy-premium-holo-29th-anniversary-edition-promos(2).png", 896415, 399321},
+}
+
+// promoOnly is what the cards nothing else prints say of themselves, read
+// off their pictures, by collector number.
+var promoOnly = map[string]emit.Card{
+	"P-122": {Name: "Ace & Sabo & Luffy", Rarity: "PR", Type: "Leader", Color: "Red"},
+	"P-123": {Name: "Edward.Newgate", Rarity: "PR", Type: "Character", Color: "Red"},
+	"P-124": {Name: "Curly.Dadan", Rarity: "PR", Type: "Character", Color: "Red"},
+	"P-125": {Name: "Koby", Rarity: "PR", Type: "Character", Color: "Red"},
+	"P-126": {Name: "Sabo", Rarity: "PR", Type: "Character", Color: "Red"},
+	"P-127": {Name: "Shanks", Rarity: "PR", Type: "Character", Color: "Red"},
+	"P-128": {Name: "Portgas.D.Ace", Rarity: "PR", Type: "Character", Color: "Red"},
+	"P-129": {Name: "Makino", Rarity: "PR", Type: "Character", Color: "Red"},
+	"P-130": {Name: "Monkey.D.Garp", Rarity: "PR", Type: "Character", Color: "Red"},
+	"P-131": {Name: "Monkey.D.Dragon", Rarity: "PR", Type: "Character", Color: "Red"},
+	"P-132": {Name: "Monkey.D.Luffy", Rarity: "PR", Type: "Character", Color: "Red"},
+	"P-133": {Name: "Yamato", Rarity: "PR", Type: "Character", Color: "Red"},
+	"P-134": {Name: "Serial Dine-and-Dashers", Rarity: "PR", Type: "Event", Color: "Red"},
+	"P-159": {Name: "Monkey.D.Luffy", Rarity: "PR", Type: "Character", Color: "Red"},
 }
 
 // finishByRarity is the finish each set sells a rarity in, read off the
@@ -1437,7 +1473,7 @@ func carryHandPrinted(rows []handCarried, cards []*emit.Card, sets map[string]*e
 }
 
 // carryPromoPrints adds the promos the build does not already name, and
-// returns the cards with them. A row whose number no product prints waits.
+// returns the cards with them. A row whose number nothing prints waits.
 func carryPromoPrints(rows []promoPrint, cards []*emit.Card, sets map[string]*emit.Set, carried, cardNames map[string]bool, statedOn map[*emit.Card]stated) []*emit.Card {
 	if sets[promoShelf] == nil {
 		log.Printf("promo prints: the catalog holds no %s; %d set aside", promoShelf, len(rows))
@@ -1446,13 +1482,17 @@ func carryPromoPrints(rows []promoPrint, cards []*emit.Card, sets map[string]*em
 	// The lowest id, so the choice does not move between runs.
 	facts := map[string]*emit.Card{}
 	for _, c := range cards {
-		if held := facts[c.Number]; c.Language == "" && (held == nil || c.ID < held.ID) {
+		held := facts[c.Number]
+		if c.Number != "" && c.Language == "" && (held == nil || c.ID < held.ID) {
 			facts[c.Number] = c
 		}
 	}
 	var minted int
 	for _, row := range rows {
 		src := facts[row.number]
+		if stated, known := promoOnly[row.number]; src == nil && known {
+			src = &stated
+		}
 		if src == nil {
 			log.Printf("promo prints: nothing prints %s; %q not carried", row.number, row.label)
 			continue
