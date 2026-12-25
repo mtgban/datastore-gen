@@ -159,14 +159,19 @@ func fetchCards(location, cacheDir string) ([]palworldCard, error) {
 	return parseCards(data)
 }
 
+// maxPages is a page count nothing sane reaches, so a server answering with
+// a cycle of next links fails the fetch rather than running forever.
+const maxPages = 200
+
 // pagedCards walks the API's pages from the first and splices the rows into
 // one bare array, as the tagging workflow's fetch script writes them, so the
 // cache reads back like a pinned file.
 func pagedCards(location string) ([]byte, error) {
 	var all []json.RawMessage
-	// A page count nothing sane reaches, so a server answering with a
-	// cycle of next links stops the build rather than running forever.
-	for i := 0; location != "" && i < 200; i++ {
+	for i := 0; location != ""; i++ {
+		if i == maxPages {
+			return nil, fmt.Errorf("the list runs past %d pages", maxPages)
+		}
 		data, err := emit.Fetch(location)
 		if err != nil {
 			return nil, err
@@ -365,8 +370,8 @@ func main() {
 	}
 	upstream = emit.DropRepeats("palworldtcg", upstream, func(c palworldCard) string { return c.Slug })
 	// Stable order, so unchanged data keeps producing byte-identical output.
-	sort.Slice(upstream, func(i, j int) bool {
-		return upstream[i].Number < upstream[j].Number
+	slices.SortFunc(upstream, func(a, b palworldCard) int {
+		return cmp.Or(cmp.Compare(a.Number, b.Number), cmp.Compare(a.Slug, b.Slug))
 	})
 	upstreamNames := map[string][]string{}
 	for _, u := range upstream {
