@@ -264,6 +264,10 @@ var (
 	pieceSetRe   = regexp.MustCompile(`^Set of \d+$`)
 )
 
+// colorQualRe is a parenthetical naming a color, which is what the card looks
+// like ("Ink Drop (Blue)") and promotes nothing.
+var colorQualRe = regexp.MustCompile(`^(?:Blue|Amber|Amethyst|Emerald|Ruby|Sapphire|Steel)$`)
+
 // qualTrims are the words a parenthetical ends in that say nothing the rest
 // of it does not: the errata version is the errata, and a promo says it is
 // one by being filed as one.
@@ -343,7 +347,7 @@ var qualSpellings = handtable.New("qualSpellings", map[string]string{"Store Cham
 func keptQual(qual string) string {
 	qual = strings.TrimSpace(qual)
 	if qual == "" || piecePlaceRe.MatchString(qual) ||
-		pieceCountRe.MatchString(qual) || pieceSetRe.MatchString(qual) {
+		pieceCountRe.MatchString(qual) || pieceSetRe.MatchString(qual) || colorQualRe.MatchString(qual) {
 		return ""
 	}
 	// foilTypes names the finish already, on this very card - whichever of
