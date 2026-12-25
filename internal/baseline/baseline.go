@@ -15,7 +15,9 @@ package baseline
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"log"
 	"os"
 	"sort"
@@ -222,7 +224,7 @@ type Options struct {
 	// lose before it is refused.
 	Tolerance float64
 	// FitPath, when set, is written when the build is fit to become the
-	// baseline the next build compares against.
+	// baseline the next build compares against, and removed when it is not.
 	FitPath string
 	// Unit names a card entry in the log - "cards" for most games,
 	// "printings" where the datastore calls them that. Empty means cards.
@@ -248,6 +250,13 @@ func Guard(data []byte, read Reader, opts Options) error {
 	unit := opts.Unit
 	if unit == "" {
 		unit = "cards"
+	}
+	// Only a fit build leaves the file behind: one an earlier build wrote
+	// would promote this one.
+	if opts.FitPath != "" {
+		if err := os.Remove(opts.FitPath); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("baseline: %w", err)
+		}
 	}
 	current, err := read(data)
 	if err != nil {
