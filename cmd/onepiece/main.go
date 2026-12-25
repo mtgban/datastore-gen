@@ -171,10 +171,10 @@ var bareNumRe = regexp.MustCompile(`^\d{3}$`)
 // languageWords maps the word a product name calls a printing out with to
 // the language the entry carries. The category prices every product through
 // English skus, this one included, so the name is the only thing that says
-// which printing of the game a product actually is.
+// which printing of the game a product actually is. English is the game's
+// own language, which an entry leaves out (SPECIFICATIONS §2).
 var languageWords = map[string]string{
 	"japanese": "Japanese",
-	"english":  "English",
 }
 
 // languageSaid matches the language a label names, on its own or in front
@@ -821,7 +821,7 @@ func promoTypesOf(name string, quals []string, cardNames map[string]bool) (kept 
 }
 
 // nameLanguage names the language a product's qualifiers call it out as,
-// empty when they name none.
+// empty when they name none or the game's own.
 func nameLanguage(quals []string) string {
 	for _, qual := range quals {
 		for _, word := range strings.Fields(strings.ToLower(qual)) {

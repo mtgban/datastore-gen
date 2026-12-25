@@ -94,3 +94,17 @@ func TestPromoTypesOf(t *testing.T) {
 		}
 	}
 }
+
+// TestNameLanguage pins that a product names a language only where it is not
+// the game's own.
+func TestNameLanguage(t *testing.T) {
+	for product, want := range map[string]string{
+		"Brook (Japanese Version 3rd Anniversary Set)": "Japanese",
+		"Brook (English Version 1st Anniversary Set)":  "",
+		"Brook (Parallel)": "",
+	} {
+		if got := decompose(tcgplayer.Product{Name: product}, "").language; got != want {
+			t.Errorf("%q is in %q, want %q", product, got, want)
+		}
+	}
+}
