@@ -671,6 +671,57 @@ type card struct {
 	foilTypes []string
 }
 
+// setAsideLimit is how many upstream cards a build goes on without. The
+// product of one set aside is minted under an id of its own, so its uuids
+// move: a cost of one card, and past a handful it is upstream's format that
+// changed.
+const setAsideLimit = 10
+
+// namedCards leaves out the rows with no id, name or set, which nothing can
+// be filed under, and says which they are.
+func namedCards(items []any) (kept []any, aside []string) {
+	for _, item := range items {
+		raw, _ := item.(map[string]any)
+		id, _ := cardID(raw["id"])
+		name, _ := raw["fullName"].(string)
+		setCode, _ := raw["setCode"].(string)
+		if id == 0 || name == "" || setCode == "" {
+			aside = append(aside, fmt.Sprintf("%v (%v) in set %v", raw["fullName"], raw["id"], raw["setCode"]))
+			continue
+		}
+		kept = append(kept, item)
+	}
+	return kept, aside
+}
+
+// filedCards leaves out the cards in a set the datastore has none of, and
+// says which they are. A card TCGplayer sells is in its group's set, so one
+// left out names no product.
+func filedCards(items []any, sets map[string]any) (kept []any, aside []string) {
+	for _, item := range items {
+		raw, _ := item.(map[string]any)
+		setCode, _ := raw["setCode"].(string)
+		if _, found := sets[setCode]; !found {
+			aside = append(aside, fmt.Sprintf("%v (%v) in set %v", raw["fullName"], raw["id"], setCode))
+			continue
+		}
+		kept = append(kept, item)
+	}
+	return kept, aside
+}
+
+// reportAside logs the cards set aside for reason, and refuses the build
+// where they are more than a handful.
+func reportAside(aside []string, reason string) {
+	if len(aside) > setAsideLimit {
+		log.Fatalf("lorcana: %d cards %s, more than %d; upstream's format has changed; first: %s",
+			len(aside), reason, setAsideLimit, aside[0])
+	}
+	if len(aside) > 0 {
+		log.Printf("lorcana: %d cards %s, set aside: %s", len(aside), reason, strings.Join(aside, "; "))
+	}
+}
+
 // oneCardPerPrinting leaves one card per printing, which upstream's
 // fullIdentifier names ("26/P2 • EN • 7"). Two cards under one are the same
 // printing under two names, as Vaiana is Moana's in Europe, and the card with
@@ -1062,6 +1113,8 @@ func main() {
 	if len(items) == 0 {
 		log.Fatalln("lorcana source: no cards")
 	}
+	items, aside := namedCards(items)
+	reportAside(aside, "missing their id, name or set")
 	items, repeats := oneCardPerID(items)
 	if len(repeats) > 0 {
 		log.Printf("lorcana: %d cards repeat an id another card already has: %s",
@@ -1529,7 +1582,6 @@ func main() {
 	if err := build.CheckCrowded(identify(items)); err != nil {
 		log.Fatalln("identifiers:", err)
 	}
-	doc["cards"] = items
 
 	// Sealed products: everything the catalog files outside the singles
 	// type, from every group, in a top-level array a stock LorcanaJSON
@@ -1623,7 +1675,9 @@ func main() {
 		}
 	}
 	log.Printf("sealed: %d products", len(sealedItems))
-	published, _ := doc["cards"].([]any)
+	published, aside := filedCards(items, sets)
+	reportAside(aside, "in a set nothing lists")
+	doc["cards"] = published
 	emit.AsList(published, "color", "colors")
 	emit.DropEmptySets(sets, emit.SetsInUse(published, sealedItems))
 	sealedItems, created := createdSealed(sealedItems, sealedIDs, sets, published, build.ProductIDs(catalog.Products))
@@ -1654,7 +1708,7 @@ func main() {
 	log.Printf("coverage: %d of %d catalog card products carried, %d skipped (%d minted, %d upstream)",
 		counted.carried, len(cardProducts), len(cardProducts)-counted.carried,
 		len(mintable), counted.carried-len(mintable))
-	emitted := len(cards) + len(mintable)
+	emitted := len(published)
 	if counted.cards != emitted || counted.sealed != len(sealedItems) {
 		log.Fatalf("emitted %d cards, %d sealed but read back %d, %d; refusing to publish",
 			emitted, len(sealedItems), counted.cards, counted.sealed)
