@@ -2,7 +2,8 @@
 // fixture under the builder's testdata: the builder's own re-read holds the
 // build to the game's invariants, the same inputs must give the same bytes,
 // and the document must match a golden copy, so a change to what is
-// published shows up as a diff.
+// published shows up as a diff. The same binary must then refuse the fixture
+// twice: listed again and again, and against a baseline that held more.
 //
 // The builder is the binary, built and run as the publish runs it, with
 // every upstream pinned to a file and a dead proxy in its environment, so a
@@ -13,7 +14,9 @@ package buildtest
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"flag"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -21,6 +24,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/mtgban/go-tcgplayer"
 )
 
 var update = flag.Bool("update", false, "rewrite testdata/golden.json from this build")
@@ -38,7 +43,8 @@ const (
 
 // Run builds the game from testdata/tcgplayer-catalog.json and the upstream
 // flags given, which pin every upstream to a file under testdata, twice, and
-// compares the build to the golden copy.
+// compares the build to the golden copy. Then it demands the refusals of
+// checkRefusals.
 func Run(t *testing.T, game string, upstreams ...string) {
 	t.Helper()
 	dir := t.TempDir()
@@ -57,10 +63,107 @@ func Run(t *testing.T, game string, upstreams ...string) {
 		t.Error("two builds of the same inputs differ")
 	}
 	checkGolden(t, first)
+	checkRefusals(t, dir, binary, game, upstreams)
+}
+
+// cardType is the product type every game's catalog files its singles under.
+const cardType = "Cards"
+
+// checkRefusals runs the builder twice where it may not publish: on a catalog
+// listing every single again and again, which its re-read refuses, and on the
+// fixture itself against a baseline holding 20 more sealed products, which
+// the guard does. Lorcana and Riftbound wire both into a tail of their own.
+func checkRefusals(t *testing.T, dir, binary, game string, upstreams []string) {
+	t.Helper()
+	build := func(name string, products []tcgplayer.Product, flags ...string) (output, said string, err error) {
+		catalog := readCatalog(t)
+		catalog.Products = append(catalog.Products, products...)
+		data, err := json.Marshal(catalog)
+		if err != nil {
+			t.Fatal(err)
+		}
+		path := filepath.Join(dir, name+"-catalog.json")
+		if err := os.WriteFile(path, data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		output = filepath.Join(dir, name+".json")
+		said, err = execBuilder(t, binary, game,
+			slices.Concat([]string{"-tcg-catalog", path}, upstreams, flags, []string{"-o", output}))
+		return output, said, err
+	}
+	refused := func(name, want string, products []tcgplayer.Product, flags ...string) {
+		t.Helper()
+		output, said, err := build(name, products, flags...)
+		if err == nil || !strings.Contains(said, want) {
+			t.Errorf("%s: %s exited with %v, want a refusal saying %q\n%s", name, game, err, want, said)
+		}
+		if _, err := os.Stat(output); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("%s: %s wrote the build it refused", name, game)
+		}
+	}
+	refused("relisted", "pairs of products wear one identity, more than a double listing explains",
+		relisted(t, func(p tcgplayer.Product) bool { return p.ProductType == cardType }, 8))
+
+	larger, said, err := build("larger", relisted(t, func(p tcgplayer.Product) bool { return p.ProductType != cardType }, 20))
+	if err != nil {
+		t.Fatalf("%s refused the baseline: %v\n%s", game, err, said)
+	}
+	refused("smaller", "against: refusing to publish: ", nil, "-against", larger)
+}
+
+// relisted is every product of the fixture's catalog that keep names, times
+// more, each listing under a product id of its own.
+func relisted(t *testing.T, keep func(tcgplayer.Product) bool, times int) []tcgplayer.Product {
+	t.Helper()
+	var out []tcgplayer.Product
+	for range times {
+		for _, product := range readCatalog(t).Products {
+			if !keep(product) {
+				continue
+			}
+			product.ProductID = 999000001 + len(out)
+			for i := range product.Skus {
+				product.Skus[i].ProductID = product.ProductID
+			}
+			out = append(out, product)
+		}
+	}
+	return out
+}
+
+// readCatalog reads the fixture's catalog afresh, for a caller to change.
+func readCatalog(t *testing.T) tcgplayer.CatalogDump {
+	t.Helper()
+	data, err := os.ReadFile("testdata/tcgplayer-catalog.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var catalog tcgplayer.CatalogDump
+	if err := json.Unmarshal(data, &catalog); err != nil {
+		t.Fatal(err)
+	}
+	return catalog
 }
 
 // runBuilder runs the built binary and returns what it wrote.
 func runBuilder(t *testing.T, binary, game string, args []string) []byte {
+	t.Helper()
+	said, err := execBuilder(t, binary, game, args)
+	if err != nil {
+		lines := strings.Split(strings.TrimSpace(said), "\n")
+		t.Fatalf("%s refused the build: %s\n%s: %v\n%s", game, lines[len(lines)-1],
+			strings.Join(args, " "), err, said)
+	}
+	written, err := os.ReadFile(args[len(args)-1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	return written
+}
+
+// execBuilder runs the built binary offline and returns its log and the
+// error it exited with.
+func execBuilder(t *testing.T, binary, game string, args []string) (string, error) {
 	t.Helper()
 	cmd := exec.Command(binary, args...)
 	cmd.Env = append(os.Environ(),
@@ -72,16 +175,7 @@ func runBuilder(t *testing.T, binary, game string, args []string) []byte {
 	if line := stderr.reached(); line != "" {
 		t.Fatalf("%s reached for the network: an upstream is not pinned\n%s", game, line)
 	}
-	if err != nil {
-		lines := strings.Split(strings.TrimSpace(stderr.log.String()), "\n")
-		t.Fatalf("%s refused the build: %s\n%s: %v\n%s", game, lines[len(lines)-1],
-			strings.Join(args, " "), err, stderr.log.String())
-	}
-	written, err := os.ReadFile(args[len(args)-1])
-	if err != nil {
-		t.Fatal(err)
-	}
-	return written
+	return stderr.log.String(), err
 }
 
 // proxyWatch is a builder's log, which stops the builder the first time it
