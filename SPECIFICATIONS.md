@@ -744,7 +744,9 @@ pinned only when the bucket had it, and handed to a commit's build only
 when that commit's `cmd/<game>/main.go` or `internal/build/build.go` names
 the flag, so a parent from before `-sealed-ids` builds as it always did.
 `measure.yml` (`pr-measure.sh`) fetches and builds through the same
-`games.sh` functions, so it does the same.
+`games.sh` functions, so it does the same. It does so in two steps, `fetch`
+with the bucket's key and `build` without it, since what it builds is a pull
+request's code.
 
 ## 8. The consumer's contract
 
