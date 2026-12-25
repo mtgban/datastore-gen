@@ -199,13 +199,3 @@ func restatesRarity(qualifier, rarity string) bool {
 	}
 	return true
 }
-
-// numeratorKey normalizes one side of a collector number for the tcgdex
-// join: uppercased, leading zeros stripped.
-func numeratorKey(s string) string {
-	key := strings.TrimLeft(strings.ToUpper(strings.TrimSpace(s)), "0")
-	if key == "" {
-		return "0"
-	}
-	return key
-}
