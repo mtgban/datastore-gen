@@ -10,13 +10,13 @@
 // printing only where the product's group and the id's pack are one set:
 // the plain product of the number's own set is the bare id, a Reprint
 // product is an _rN id and any other variant a _pN, and one product
-// against one id of a kind in one pack is that id.
+// against one id of a kind in one pack is that id. A number sold as one
+// product in a group whose pack holds one id for it is that id whatever
+// its kind: the starter decks sell a reprint under the card's plain name.
 //
-// Counting the two sources' printings and handing ids out by position,
-// which is what this did before, named 1,936 products with an id from
-// another pack - a pre-release stamp took the starter deck's parallel, a
-// starter deck's reprint took the booster's - and the clean image each
-// carried, keyed by that id, was of the wrong card.
+// Counting the two sources' printings and handing ids out by position
+// instead would name products with an id from another pack, and the clean
+// image each carries, keyed by that id, would be of the wrong card.
 //
 // What pack agreement cannot settle is left unnamed rather than ordered.
 // Two products against two ids of a kind in one pack - a set's Alternate
@@ -128,6 +128,7 @@ type punkCard struct {
 	CardID string `json:"card_id"`
 	Name   string `json:"name"`
 	ImgURL string `json:"img_url"`
+	Rarity string `json:"rarity"`
 
 	// PackID is the Bandai product the printing was handed out in, which
 	// is what pins a variant to a set without guessing at its ordinal.
@@ -1701,6 +1702,131 @@ func isPromoGroup(group tcgplayer.Group) bool {
 	return len(fields) > 1 && fields[len(fields)-1] == "PRE"
 }
 
+// printingsByNumber groups the list's printing ids by collector number,
+// sorted. Bandai hangs two kinds of suffix off a number, "_pN" for the
+// parallel arts and "_rN" for the reprints, and the number holds no
+// underscore of its own, so the first one starts the suffix.
+func printingsByNumber(list map[string]punkCard) map[string][]string {
+	byNumber := map[string][]string{}
+	for _, id := range slices.Sorted(maps.Keys(list)) {
+		number, _, _ := strings.Cut(id, "_")
+		byNumber[number] = append(byNumber[number], id)
+	}
+	return byNumber
+}
+
+// joinCounts says how joinBandai settled the products it read: named by the
+// bare id, by the one id of their kind or by the one id of their number,
+// facing as many ids as there are products, or facing none.
+type joinCounts struct{ bare, kind, alone, ambiguous, unmatched int }
+
+// joinBandai names the Bandai printing each product is, keyed by product id,
+// where Bandai's own pack says so: the product's group and the id's pack must
+// be one set. groupKeys and packSet spell the set of a group and of a pack.
+//
+// The plain product of the number's own set is the bare id; a Reprint product
+// is an _rN id and any other a _pN, which is what the two suffixes mean; and
+// one product against one id of a kind in one pack is that id. A plain product
+// in another set - the starter deck's reprint of a booster card - takes an id
+// from that deck's pack, never the bare one.
+//
+// The two sources part on the kind of 63 printings each sells once in the
+// pack: ST-15's plain Jozu is OP02-008_r1, ST-28's Reprint of Blaze Slice
+// OP07-116_p1. One product and one id leave nothing to tell apart, so there
+// the kind is not asked, only that the rarities agree.
+//
+// Two products against two ids of a kind are left unnamed rather than ordered
+// by a product id that says nothing about which is which. A product in another
+// language is passed over, because the list is the English one.
+func joinBandai(byNumber map[string][]*single, groupKeys map[int]string, list map[string]punkCard, packSet, rarityNames map[string]string) (map[int]string, joinCounts) {
+	idsOf := printingsByNumber(list)
+	// The list spells "SuperRare" what the catalog's table spells "Super Rare".
+	sameRarity := func(s *single, id string) bool {
+		rarity := s.product.Extended("Rarity")
+		if name, coded := rarityNames[rarity]; coded {
+			rarity = name
+		}
+		return strings.ReplaceAll(rarity, " ", "") == strings.ReplaceAll(list[id].Rarity, " ", "")
+	}
+
+	var counts joinCounts
+	named := map[int]string{}
+	for num, bucket := range byNumber {
+		ids := idsOf[num]
+		if len(ids) == 0 {
+			continue
+		}
+		used := map[string]bool{}
+		byGroup := map[int][]*single{}
+		for _, s := range bucket {
+			if s.language == "" {
+				byGroup[s.product.GroupID] = append(byGroup[s.product.GroupID], s)
+			}
+		}
+		for _, groupID := range slices.Sorted(maps.Keys(byGroup)) {
+			products := byGroup[groupID]
+			key := groupKeys[groupID]
+			if key == "" {
+				counts.unmatched += len(products)
+				continue
+			}
+			var pool []string
+			for _, id := range ids {
+				if !used[id] && packSet[list[id].PackID] == key {
+					pool = append(pool, id)
+				}
+			}
+			var plain, rest []*single
+			for _, s := range products {
+				if len(s.quals) == 0 {
+					plain = append(plain, s)
+				} else {
+					rest = append(rest, s)
+				}
+			}
+			if len(plain) == 1 && slices.Contains(pool, num) {
+				named[plain[0].product.ProductID] = num
+				used[num] = true
+				counts.bare++
+			} else {
+				rest = append(rest, plain...)
+			}
+			for _, reprint := range []bool{true, false} {
+				var kp []*single
+				for _, s := range rest {
+					if isReprint(s) == reprint {
+						kp = append(kp, s)
+					}
+				}
+				if len(kp) == 0 {
+					continue
+				}
+				var ki []string
+				for _, id := range pool {
+					if !used[id] && id != num && strings.Contains(id, "_r") == reprint {
+						ki = append(ki, id)
+					}
+				}
+				switch {
+				case len(kp) == 1 && len(ki) == 1:
+					named[kp[0].product.ProductID] = ki[0]
+					used[ki[0]] = true
+					counts.kind++
+				case len(kp) == len(ki):
+					counts.ambiguous += len(kp)
+				case len(products) == 1 && len(pool) == 1 && pool[0] != num && sameRarity(kp[0], pool[0]):
+					named[kp[0].product.ProductID] = pool[0]
+					used[pool[0]] = true
+					counts.alone++
+				default:
+					counts.unmatched += len(kp)
+				}
+			}
+		}
+	}
+	return named, counts
+}
+
 // cutCodeHead drops the set code the catalog opens a group's name with
 // ("OP01: Romance Dawn"), where it is the code of a set this build holds.
 func cutCodeHead(name string, sets map[string]*emit.Set) string {
@@ -1739,14 +1865,6 @@ func main() {
 	if err := json.Unmarshal(punkData, &punk); err != nil {
 		log.Fatalln("punk-records:", err)
 	}
-	// Bandai hangs two kinds of printing suffix off a collector number:
-	// "_pN" for the parallel arts and "_rN" for the reprints. Cutting only
-	// at "_p" left every reprint keyed under a number of its own, where it
-	// matched no catalog product and, worse, went missing from the count
-	// its real number is aligned by - so a number printed both ways lost
-	// the annotation for all of its printings. A One Piece collector number
-	// holds no underscore of its own, so the first one always starts the
-	// suffix.
 	packsData, err := emit.Upstream{
 		Source:    "punk-records packs",
 		Check:     emit.Reads(func(rows map[string]punkPack) int { return len(rows) }),
@@ -1777,22 +1895,18 @@ func main() {
 		}
 	}
 
-	punkByNumber := map[string][]string{}
+	punkByNumber := printingsByNumber(punk)
 	// What the list calls the card at each number, the witness for which
 	// parenthetical is the card's name.
 	punkNames := map[string][]string{}
 	for id, card := range punk {
 		base, _, _ := strings.Cut(id, "_")
-		punkByNumber[base] = append(punkByNumber[base], id)
 		if card.Name != "" && !slices.Contains(punkNames[base], card.Name) {
 			punkNames[base] = append(punkNames[base], card.Name)
 		}
 	}
 	for _, names := range punkNames {
 		sort.Strings(names)
-	}
-	for _, ids := range punkByNumber {
-		sort.Strings(ids)
 	}
 	build.LogCatalogf(&catalog, "; punk-records: %d printings over %d numbers", len(punk), len(punkByNumber))
 
@@ -2077,97 +2191,14 @@ func main() {
 		log.Printf("promo types: %d labels named by hand, where frequency had nothing to say", handFixed)
 	}
 
-	// Annotate Bandai's printing id where Bandai's own pack says which
-	// printing a product is: the product's group and the id's pack must be
-	// one set. The plain product of the number's own set is the bare id; a
-	// Reprint product is an _rN id and any other variant a _pN, which is
-	// what the two suffixes mean; and one product against one id of a kind
-	// in one pack is that id. Two products against two ids of a kind in one
-	// pack are left unnamed rather than ordered by a product id that says
-	// nothing about which is which. A plain product in another set - the
-	// starter deck's reprint of a booster card - is a printing of its own
-	// and takes an id from that deck's pack, never the bare one. The count
-	// is over the English printings alone, because the list is the English
-	// one.
-	var byBare, byKind, ambiguous, unmatched int
-	bandaiIDs := map[int]string{}
-	for num, bucket := range byNumber {
-		ids := punkByNumber[num]
-		if len(ids) == 0 {
-			continue
-		}
-		used := map[string]bool{}
-		byGroup := map[int][]*single{}
-		var groupIDs []int
-		for _, s := range bucket {
-			if s.language != "" {
-				continue
-			}
-			if _, seen := byGroup[s.product.GroupID]; !seen {
-				groupIDs = append(groupIDs, s.product.GroupID)
-			}
-			byGroup[s.product.GroupID] = append(byGroup[s.product.GroupID], s)
-		}
-		sort.Ints(groupIDs)
-		for _, groupID := range groupIDs {
-			products := byGroup[groupID]
-			key := groupKey(groupByID[groupID])
-			if key == "" {
-				unmatched += len(products)
-				continue
-			}
-			var pool []string
-			for _, id := range ids {
-				if !used[id] && packSet[punk[id].PackID] == key {
-					pool = append(pool, id)
-				}
-			}
-			var plain, rest []*single
-			for _, s := range products {
-				if len(s.quals) == 0 {
-					plain = append(plain, s)
-				} else {
-					rest = append(rest, s)
-				}
-			}
-			if len(plain) == 1 && slices.Contains(pool, num) {
-				bandaiIDs[plain[0].product.ProductID] = num
-				used[num] = true
-				byBare++
-			} else {
-				rest = append(rest, plain...)
-			}
-			for _, reprint := range []bool{true, false} {
-				var kp []*single
-				for _, s := range rest {
-					if isReprint(s) == reprint {
-						kp = append(kp, s)
-					}
-				}
-				if len(kp) == 0 {
-					continue
-				}
-				var ki []string
-				for _, id := range pool {
-					if !used[id] && id != num && strings.Contains(id, "_r") == reprint {
-						ki = append(ki, id)
-					}
-				}
-				switch {
-				case len(kp) == 1 && len(ki) == 1:
-					bandaiIDs[kp[0].product.ProductID] = ki[0]
-					used[ki[0]] = true
-					byKind++
-				case len(kp) == len(ki):
-					ambiguous += len(kp)
-				default:
-					unmatched += len(kp)
-				}
-			}
-		}
+	// The set each group's cards are listed under, as packSet spells it.
+	groupKeys := map[int]string{}
+	for _, group := range catalog.Groups {
+		groupKeys[group.GroupID] = groupKey(group)
 	}
-	log.Printf("bandai ids: %d of %d printings annotated (%d the bare id of their own set, %d the one id of their kind in their pack); %d products face as many ids of their kind in their pack and are left unnamed, %d have none there",
-		byBare+byKind, len(singles), byBare, byKind, ambiguous, unmatched)
+	bandaiIDs, joined := joinBandai(byNumber, groupKeys, punk, packSet, emit.RarityNames(catalog.Rarities))
+	log.Printf("bandai ids: %d of %d printings annotated (%d the bare id of their own set, %d the one id of their kind in their pack, %d the one id of their number there); %d products face as many ids of their kind in their pack and are left unnamed, %d have none there",
+		len(bandaiIDs), len(singles), joined.bare, joined.kind, joined.alone, joined.ambiguous, joined.unmatched)
 
 	// The other direction, which nothing counted before: a Bandai printing
 	// whose collector number no card product carries is a card this
