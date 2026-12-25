@@ -50,6 +50,14 @@ catalog and one set of upstream responses, fetched once per run, so a card
 TCGplayer added overnight is present in both and cancels out; what is left
 is the code's doing.
 
+A run starts from where the last finished one ended, which the remote keeps
+in `refs/tagged/through`, so a run that failed or was dropped from the queue
+is measured by the next. GitHub refuses the workflow's own token a tag on a
+commit whose workflow files are not master's; the secret
+`TAGGING_DEPLOY_KEY`, the private half of a deploy key with write access,
+is what pushes such a tag. Without it the run says which tags it could not
+send, and fails.
+
 A tag says what changed, not just that something did: publishing a field
 for the first time reads differently from rewording one already published,
 which matters because both touch the same entries.
