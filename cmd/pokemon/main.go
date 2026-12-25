@@ -705,7 +705,7 @@ func main() {
 	})
 	dexCards := map[int]*tcgdexCard{}
 	cardTypes := &printedTypes{}
-	var ambiguousLocal int
+	var ambiguousLocal, misnamed int
 	crossCheck := map[string]int{}
 	for i := range singles {
 		s := &singles[i]
@@ -723,6 +723,13 @@ func main() {
 			continue
 		}
 		card := candidates[0]
+		// A promo shelf files a reprint under the number of the set it came
+		// from, where the promo set has a card of its own.
+		if !sharesName(handName(s.product.ProductID, s.baseName), card.Name) {
+			misnamed++
+			log.Printf("tcgdex: %q (%d) is not %s %q, unjoined", s.product.Name, s.product.ProductID, card.ID, card.Name)
+			continue
+		}
 		dexCards[s.product.ProductID] = card
 		names := printings[s.product.ProductID]
 		// The WotC-era printing names spell the axes differently: 1st
@@ -754,8 +761,8 @@ func main() {
 			}
 		}
 	}
-	log.Printf("tcgdex card join: %d of %d singles (%.1f%%), %d ambiguous localIds skipped",
-		len(dexCards), len(singles), 100*float64(len(dexCards))/float64(len(singles)), ambiguousLocal)
+	log.Printf("tcgdex card join: %d of %d singles (%.1f%%), %d ambiguous localIds skipped, %d under another card's name",
+		len(dexCards), len(singles), 100*float64(len(dexCards))/float64(len(singles)), ambiguousLocal, misnamed)
 
 	// The other direction, which nothing counted before: a tcgdex card no
 	// product joined is a card the catalog does not sell, and a tcgdex set

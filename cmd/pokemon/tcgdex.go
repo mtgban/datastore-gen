@@ -63,6 +63,31 @@ type tcgdexCard struct {
 	} `json:"set"`
 }
 
+// sharesName reports whether two names are spellings of one card's: they fold
+// to one, or more than half the words of the shorter are in the other, which
+// "Imposter" for "Impostor" and "Horror P Energy" for "Horror Psychic Energy"
+// both leave true. Unrelated cards meeting at a number share none.
+func sharesName(a, b string) bool {
+	words := func(name string) []string {
+		name = latinAccents.Replace(strings.ToLower(catalogSpelling(name)))
+		name = strings.NewReplacer("'", "", "’", "").Replace(name)
+		return strings.FieldsFunc(name, func(r rune) bool {
+			return !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9')
+		})
+	}
+	ours, theirs := words(a), words(b)
+	if strings.Join(ours, "") == strings.Join(theirs, "") {
+		return true
+	}
+	var shared int
+	for _, word := range ours {
+		if slices.Contains(theirs, word) {
+			shared++
+		}
+	}
+	return 2*shared > min(len(ours), len(theirs))
+}
+
 // pokemonTypes are the types a Pokemon prints, as tcgdex spells them.
 var pokemonTypes = []string{"Colorless", "Darkness", "Dragon", "Fairy", "Fighting", "Fire", "Grass", "Lightning", "Metal", "Psychic", "Water"}
 
