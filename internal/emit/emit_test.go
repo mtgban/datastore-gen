@@ -394,6 +394,27 @@ func TestReadCatalogDropsRepeats(t *testing.T) {
 	}
 }
 
+// TestReadCatalogSetsAsideTheNameless pins that a product with no name is
+// logged and left out, and every other one kept.
+func TestReadCatalogSetsAsideTheNameless(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "catalog.json")
+	data := `{"category":{"categoryId":91},"products":[{"productId":5,"name":"Ace"},{"productId":6},{"productId":7,"name":" "},{"productId":8,"name":"Two"}]}`
+	if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	said := capturedLog(t)
+	catalog, err := ReadCatalog(path, 91)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(catalog.Products) != 2 || catalog.Products[0].ProductID != 5 || catalog.Products[1].ProductID != 8 {
+		t.Errorf("read %+v, want products 5 and 8", catalog.Products)
+	}
+	if want := "2 carry no name, set aside until they do: 6, 7"; !strings.Contains(said.String(), want) {
+		t.Errorf("logged %q, want %q", said, want)
+	}
+}
+
 // TestDropRepeatedFinishesKeepsTheFirst pins that a second card pricing a
 // product's finish is dropped, the first kept whatever else it carries, and
 // that cards no product prices, or pricing another finish, are kept.

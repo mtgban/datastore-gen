@@ -28,6 +28,7 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -470,7 +471,8 @@ func StringsOf(value any) []string {
 }
 
 // ReadCatalog reads a tcgdumper catalog dump, refusing one dumped for another
-// game's category.
+// game's category. A product with no name is set aside until it has one:
+// nothing can be published of it that a query would find.
 func ReadCatalog(path string, category int) (tcgplayer.CatalogDump, error) {
 	var catalog tcgplayer.CatalogDump
 	data, err := os.ReadFile(path)
@@ -486,7 +488,26 @@ func ReadCatalog(path string, category int) (tcgplayer.CatalogDump, error) {
 	}
 	catalog.Groups = DropRepeats("catalog groups", catalog.Groups, func(g tcgplayer.Group) int { return g.GroupID })
 	catalog.Products = DropRepeats("catalog products", catalog.Products, func(p tcgplayer.Product) int { return p.ProductID })
+	catalog.Products = dropNameless(catalog.Products)
 	return catalog, nil
+}
+
+// dropNameless keeps the products that carry a name and logs the rest.
+func dropNameless(products []tcgplayer.Product) []tcgplayer.Product {
+	kept := make([]tcgplayer.Product, 0, len(products))
+	var nameless []string
+	for _, product := range products {
+		if strings.TrimSpace(product.Name) == "" {
+			nameless = append(nameless, strconv.Itoa(product.ProductID))
+			continue
+		}
+		kept = append(kept, product)
+	}
+	if len(nameless) > 0 {
+		log.Printf("catalog products: %d carry no name, set aside until they do: %s",
+			len(nameless), strings.Join(nameless, ", "))
+	}
+	return kept
 }
 
 // nonCodeRe is a run of anything a set code does not hold.
