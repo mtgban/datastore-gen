@@ -19,20 +19,18 @@
 //
 // One entry per product and sku printing. This game files each rarity of a
 // card at a collector number of its own - the base card at "EBP01-001" and
-// its parallel at "EBP01-001SSP" - so unlike Gundam or Yu-Gi-Oh no two
-// products share a number, and the number carries the same distinction the
-// rarity field records.
+// its parallel at "EBP01-001SSP" - so the number carries the same
+// distinction the rarity field records, and two products share one only
+// where the set was printed twice ("2nd Edition").
 //
 // The name parentheticals TCGplayer decorates products with are told apart
-// per collector number, the way cmd/onepiece and cmd/yugioh do it: a
-// parenthetical every product of a number carries is part of the card's
-// name, one only some of them carry is the variant label the matcher
-// narrows on. Because every number here holds exactly one product, that
-// election has nothing to compare and the redundancy rule does the work
-// instead: a qualifier that restates the product's own rarity or repeats
-// what the collector number already spells - "(TSR)" beside
-// "ETD01-001TSR" - is dropped as an echo of the field that carries it, and
-// what remains is a genuine label, the event or the pal a promo names.
+// by the upstream list, the way cmd/gundam does it: one in upstream's name
+// for the number is part of the card's name, and any other is the variant
+// label the matcher narrows on. A number upstream does not have falls back
+// on an election: what every product of it carries is name. A qualifier
+// that restates the product's own rarity or repeats what the collector
+// number already spells - "(TSR)" beside "ETD01-001TSR" - is dropped as an
+// echo of the field that carries it.
 //
 // Sets are the catalog groups, coded from their abbreviations. A group
 // holding no product at all is skipped rather than carried: an empty set
@@ -273,6 +271,25 @@ func decompose(p tcgplayer.Product, num string) single {
 	return single{product: p, number: num, baseName: base, quals: quals}
 }
 
+// namesOf is what upstream calls the card at a collector number: its own
+// names for the number, or for a parallel it lists none of, the base card's.
+func namesOf(upstreamNames map[string][]string, number string) []string {
+	key := numberKey(number)
+	if names := upstreamNames[key]; len(names) > 0 {
+		return names
+	}
+	return upstreamNames[strings.TrimRight(key, "ABCDEFGHIJKLMNOPQRSTUVWXYZ")]
+}
+
+// witnessed reports whether one of upstream's names carries a qualifier in
+// parentheses, which makes it part of the card's name.
+func witnessed(names []string, qual string) bool {
+	return slices.ContainsFunc(names, func(name string) bool {
+		_, quals := naming.Split(name, "")
+		return slices.ContainsFunc(quals, func(q string) bool { return strings.EqualFold(q, qual) })
+	})
+}
+
 // isPromoGroup reports whether a catalog group hands its cards out rather
 // than selling them in packs of its own. The group name is the only thing
 // that says so in this category, the way it is the only thing in Yu-Gi-Oh's:
@@ -342,14 +359,29 @@ func main() {
 	}
 	log.Printf("qualifiers: %d dropped as an echo of the rarity or the collector number", echoes)
 
-	// Per collector number within its group: a qualifier every product of
-	// the number carries is part of the name, not a variant. A number with
-	// a single product cannot make that call alone, so the name parts
-	// learned from the multi-product numbers decide for it - the same form
-	// or epithet decorates the number's every printing.
+	upstream, err := fetchCards(*palworldCards, b.UpstreamCache)
+	if err != nil {
+		log.Fatalln("palworldtcg:", err)
+	}
+	upstream = emit.DropRepeats("palworldtcg", upstream, func(c palworldCard) string { return c.Slug })
+	// Stable order, so unchanged data keeps producing byte-identical output.
+	sort.Slice(upstream, func(i, j int) bool {
+		return upstream[i].Number < upstream[j].Number
+	})
+	upstreamNames := map[string][]string{}
+	for _, u := range upstream {
+		if key := numberKey(u.Number); key != "" {
+			upstreamNames[key] = append(upstreamNames[key], u.Name)
+		}
+	}
+
+	// Which parentheticals are part of a card's name is the list's to say,
+	// where it has the number: it calls EBP02-089 "Bear Trap (Small)". For
+	// a number it does not have, a qualifier every product of the number
+	// within its group carries is part of the name, not a variant.
 	byNumber := map[string][]*single{}
 	for i := range singles {
-		if singles[i].number == "" {
+		if singles[i].number == "" || len(namesOf(upstreamNames, singles[i].number)) > 0 {
 			continue
 		}
 		key := fmt.Sprintf("%d|%s", singles[i].product.GroupID, singles[i].number)
@@ -377,8 +409,13 @@ func main() {
 		s := &singles[i]
 		var name, variant []string
 		name = append(name, s.baseName)
+		known := namesOf(upstreamNames, s.number)
 		for _, q := range s.quals {
-			if nameParens[q] {
+			isName := nameParens[q]
+			if len(known) > 0 {
+				isName = witnessed(known, q)
+			}
+			if isName {
 				name = append(name, "("+q+")")
 				elected++
 			} else {
@@ -388,8 +425,8 @@ func main() {
 		s.baseName = strings.Join(name, " ")
 		s.quals = variant
 	}
-	log.Printf("qualifiers: %d elected into a name, %d distinct spellings elected",
-		elected, len(nameParens))
+	log.Printf("qualifiers: %d taken into a name, %d distinct spellings elected on the %d numbers upstream does not name",
+		elected, len(nameParens), len(byNumber))
 
 	// Emit. Sets are the catalog groups that hold anything.
 	sets, tally := build.Sets(&catalog, codes, isPromoGroup)
@@ -401,16 +438,6 @@ func main() {
 	catalogFinishes := build.Coverage(&catalog, tcgSingles, printings)
 
 	pals := palNames(singles)
-
-	upstream, err := fetchCards(*palworldCards, b.UpstreamCache)
-	if err != nil {
-		log.Fatalln("palworldtcg:", err)
-	}
-	upstream = emit.DropRepeats("palworldtcg", upstream, func(c palworldCard) string { return c.Slug })
-	// Stable order, so unchanged data keeps producing byte-identical output.
-	sort.Slice(upstream, func(i, j int) bool {
-		return upstream[i].Number < upstream[j].Number
-	})
 
 	// A product the catalog files with no collector number is a card the
 	// game does number, and the list upstream publishes says which: the

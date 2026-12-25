@@ -128,8 +128,8 @@ carried nine advisories the pinned toolchain did not. `gofmt` is called by
 the toolchain's path because the one on `PATH` is the installed Go's, not
 `GOTOOLCHAIN`'s.
 
-Unit tests live in `internal/*` and in every builder but `cmd/palworld`;
-most builder behaviour is verified by building, below.
+Unit tests live in `internal/*` and in every builder; most builder
+behaviour is verified by building, below.
 
 Every builder also has `TestBuild` (`internal/buildtest`): it builds the
 binary, runs it offline on a fixture cut from real inputs under
@@ -244,10 +244,10 @@ game is wrong even if it improves that game.
 
 **Names.** The card's name is what the game's own list calls it. Which
 parenthetical is part of the name is decided by an upstream *witness*
-(gcg-api for Gundam, YGOPRODeck for Yu-Gi-Oh, punk-records for One Piece)
-where one exists, and otherwise by election within a collector number (a
-qualifier every product of the number carries is name; the rest is
-variant). A qualifier that restates the number or the rarity is dropped.
+(gcg-api for Gundam, palworldtcg.gg for Palworld, YGOPRODeck for Yu-Gi-Oh,
+punk-records for One Piece) where one exists, and otherwise by election
+within a collector number (a qualifier every product of the number carries
+is name; the rest is variant). A qualifier that restates the number or the rarity is dropped.
 
 **`promoTypes` is a query vocabulary of promotions.** Each token is a
 lowercase slug of letters and digits, at most 22 characters, and names what
