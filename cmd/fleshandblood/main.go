@@ -76,9 +76,11 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"maps"
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/mtgban/datastore-gen/internal/build"
@@ -445,6 +447,50 @@ func promoSeriesDate(catalog tcgplayer.CatalogDump, promoted map[int]bool, produ
 	return series.ReleaseDate()
 }
 
+// setAsideUnmintable takes the rows no card can be minted from out of the
+// mintable numbers, and a number out with its last row. It returns how many it
+// took, and out of how many.
+func setAsideUnmintable(mintable map[string][]fabRow) (setAside, rows int) {
+	for _, number := range slices.Sorted(maps.Keys(mintable)) {
+		var kept []fabRow
+		for _, row := range mintable[number] {
+			rows++
+			if lack := unmintable(row); lack != "" {
+				log.Printf("dataset printing %q (%q) has no %s to be minted under; set aside", row.ID, row.Name, lack)
+				setAside++
+				continue
+			}
+			kept = append(kept, row)
+		}
+		if kept == nil {
+			delete(mintable, number)
+			continue
+		}
+		mintable[number] = kept
+	}
+	return setAside, rows
+}
+
+// tooMany reports whether the rows set aside are a dataset that changed shape
+// rather than a few bad rows: more than five of them, and one in twenty.
+func tooMany(bad, rows int) bool {
+	return bad > 5 && bad*20 > rows
+}
+
+// unmintable names what a dataset row lacks that a card cannot be published
+// without, or "" where it lacks nothing.
+func unmintable(row fabRow) string {
+	switch {
+	case emit.IDStem(row.ID) == "":
+		return "number"
+	case emit.SetCodeOf(row.SetID) == "":
+		return "set"
+	case strings.TrimSpace(row.Name) == "":
+		return "name"
+	}
+	return ""
+}
+
 // mintedSetDate is the date a minted set is filed under: the dataset's, else
 // the promo series' for a set of promos, else none, and the set publishes no
 // releaseDate.
@@ -669,6 +715,7 @@ func main() {
 		cardProducts[s.product.ProductID] = true
 		groupOfCard[s.product.ProductID] = s.product.GroupID
 	}
+	var mappedRows, unreadableIDs int
 	fabIDsByProduct := map[int][]string{}
 	// The pitch the dataset gives each product's printings, kept where
 	// every printing of the product agrees.
@@ -696,9 +743,12 @@ func main() {
 		if row.ProductID == "" {
 			continue
 		}
-		var productID int
-		if _, err := fmt.Sscanf(row.ProductID, "%d", &productID); err != nil {
-			log.Fatalf("fab dataset: printing %s carries product id %q", row.ID, row.ProductID)
+		mappedRows++
+		productID, err := strconv.Atoi(strings.TrimSpace(row.ProductID))
+		if err != nil {
+			log.Printf("fab ids: printing %s carries product id %q, which is no id; read as mapped to none", row.ID, row.ProductID)
+			unreadableIDs++
+			continue
 		}
 		if !catalogProducts[productID] {
 			unknownIDs++
@@ -733,6 +783,9 @@ func main() {
 			}
 			groupsByDatasetSet[setID][groupOfCard[productID]]++
 		}
+	}
+	if tooMany(unreadableIDs, mappedRows) {
+		log.Fatalf("fab dataset: %d of %d product ids cannot be read; refusing to publish", unreadableIDs, mappedRows)
 	}
 	fabIDs := map[int]string{}
 	var multiMapped, uncovered int
@@ -896,6 +949,11 @@ func main() {
 		}
 		mintable[number] = append(mintable[number], row)
 	}
+	if setAside, rows := setAsideUnmintable(mintable); tooMany(setAside, rows) {
+		log.Fatalf("fab dataset: %d of the %d rows to mint lack a number, a set or a name; refusing to publish", setAside, rows)
+	} else if setAside > 0 {
+		mintableOrder = slices.DeleteFunc(mintableOrder, func(number string) bool { return mintable[number] == nil })
+	}
 	// Only where the name is unambiguous in that group: two unmapped rows
 	// of one name cannot both be the one numberless product, and covering
 	// both would drop a card the game does print.
@@ -1004,9 +1062,6 @@ func main() {
 	var mintedSets int
 	for _, number := range mintableOrder {
 		setID := emit.SetCodeOf(mintable[number][0].SetID)
-		if setID == "" {
-			log.Fatalf("dataset row %q names no set", mintable[number][0].ID)
-		}
 		if _, decided := mintedSetCode[setID]; decided {
 			continue
 		}
