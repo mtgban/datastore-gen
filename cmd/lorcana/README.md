@@ -10,8 +10,10 @@ enriched with what our TCGplayer catalog dump for category 71 knows and it
 does not:
 
 - the product id on cards upstream publishes none for, when exactly one
-  unclaimed catalog product matches by name and collector number and no
-  other card would take it; a product id upstream puts on two cards is
+  unclaimed catalog product matches by name and collector number (by name and
+  set for a card printing no number) and no other card would take it; an
+  errata, oversized, serial-numbered or region-exclusive listing is another
+  object and is minted instead; a product id upstream puts on two cards is
   dropped from both and left to that match, since two cards sharing an id
   merge their price histories;
 - the extra product TCGplayer uses for a card's foil, which it sells as
@@ -28,7 +30,8 @@ does not:
   LorcanaJSON has no set for;
 - one card per printing: a card upstream lists under the `fullIdentifier`
   of another is the same printing under another name (Vaiana is Moana's in
-  Europe), and only the card with the lower id is carried.
+  Europe), and only the card with the lower id is carried; a card listed twice with
+  some text changed is carried once, as first listed.
 
 The promotional printings TCGplayer files in their own groups (DLPC, D23,
 D100) are matched onto upstream's own cards wherever the id fill can do it
@@ -66,7 +69,7 @@ README](../../README.md)), so a broken upstream payload can never be
 published.
 
 This builder is deliberately standalone: it produces JSON and depends on
-nothing but the catalog reader, so a datastore change never waits on a
+nothing outside this repository but the catalog and Cardmarket readers, so a datastore change never waits on a
 go-mtgban release. The few helpers the loader also has are duplicated here
 instead of imported.
 
@@ -85,6 +88,10 @@ go run . -tcg-catalog tcgplayer-catalog.json \
 - `-cardmarket-catalog` (required) — the published Cardmarket catalog, read
   for the product selling each foil TCGplayer sells apart, at
   `b2://mtgban-datastore/lorcana/cardmarket_catalog.json.xz`
+- `-sealed-ids` — the list of sealed products and their store ids that
+  `mtgban/non-mtg-sealed` publishes (none by default)
+- `-upstream-cache` — a directory keeping the last LorcanaJSON payload that
+  read, used when its URL does not answer
 - `-o` — output file (stdout by default)
 - `-against` — the baseline to compare this build against, with
   `-against-tolerance` and `-baseline-fit`
