@@ -32,6 +32,8 @@ func TestPromoTypesOf(t *testing.T) {
 		// repeats the number, and the " Promo" the set already says.
 		{[]string{"R01c"}, "R01c", nil},
 		{[]string{"Fist Bump Promo"}, "R07", []string{"fistbump"}},
+		// A bare letter is not the number, though the number ends in it.
+		{[]string{"B"}, "126b/298", []string{"b"}},
 	} {
 		got := promoTypesOf(test.qualifiers, test.number)
 		if !slices.Equal(got, test.want) {
@@ -44,6 +46,24 @@ func TestPromoTypesOf(t *testing.T) {
 					test.qualifiers, test.number, token,
 					len(token)-vocabulary.TokenLimit, vocabulary.TokenLimit)
 			}
+		}
+	}
+}
+
+// TestUnnamedQualifiers pins that a qualifier is the name's only where the
+// name carries it as whole words.
+func TestUnnamedQualifiers(t *testing.T) {
+	for _, test := range []struct {
+		name, qualifier string
+		named           bool
+	}{
+		{"Lady of Luminosity - Starter", "Starter", true},
+		{"Kai'Sa - Daughter of the Void", "Daughter of the Void", true},
+		{"Body Rune", "B", false},
+		{"Metallic Golem", "Metal", false},
+	} {
+		if got := len(unnamedQualifiers([]string{test.qualifier}, test.name)) == 0; got != test.named {
+			t.Errorf("%q in %q: named is %v, want %v", test.qualifier, test.name, got, test.named)
 		}
 	}
 }
