@@ -36,8 +36,8 @@ Exactly 4 of the 7,420 rows change, each a `name` field only:
 
 No id is added or removed, no other field on any row moves, and `sets`,
 `sealed` and `game` are byte-identical. No published name still contains
-`" - "`. The two DON!! `" // "` names (`don_456320`, `don_549343`) are
-untouched; splitting them is out of scope here (see "Left out," below).
+`" - "`. The two DON!! names joined by `" // "` (products 456320 and 549343)
+are not this strip's: `decompose` cuts their label off on its own.
 
 ## go-mtgban verification (read-only, no go-mtgban commit)
 
@@ -110,12 +110,6 @@ refused, in any of the three replays.
 
 ## Left out
 
-- **The DON!! `" // "` split** (`don_456320`, `don_549343`): go-mtgban's
-  `gamenerdz` `preprocessOnePieceDon` still sends the literal
-  `"DON!! Card // Green Compass"` as the whole name. Renaming it here
-  alone would turn that Game Nerdz listing into an unknown-name refusal
-  until go-mtgban's scraper is updated too — a coordinated rollout, not
-  this change.
 - **A build-time refusal on a published `" // "` name**: this repo's
   `AGENTS.md` says a build must never let one product stop a whole game.
 
