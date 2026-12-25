@@ -25,8 +25,9 @@
 // upstream payload can never be published.
 //
 // This repository is deliberately standalone: it produces JSON and depends
-// on nothing, so a datastore change never waits on a go-mtgban tag. The
-// few helpers the loader also has are duplicated here instead of imported.
+// on nothing but the catalog readers, so a datastore change never waits on a
+// go-mtgban tag. The few helpers the loader also has are duplicated here
+// instead of imported.
 package main
 
 import (
@@ -503,10 +504,6 @@ func listedRows(sets, rows []any, groupNames map[string]string) (setItems, cardI
 	return setItems, cardItems, aside
 }
 
-// splitQualifiers splits the trailing parenthetical qualifiers off a
-// product name: "Sett - The Boss (Metal) (Best Of)" yields the base name
-// and the qualifiers in order. A name that is nothing but a parenthetical
-// stays whole.
 // adoptedCard builds a gallery card entry for a printing only the catalog
 // knows about, so a set carries every printing sold under its name rather
 // than only those the gallery published. It goes by the name, the subtitle
@@ -862,6 +859,10 @@ func setOf(row map[string]any) string {
 	return id
 }
 
+// splitQualifiers splits the trailing parenthetical qualifiers off a
+// product name: "Sett - The Boss (Metal) (Best Of)" yields the base name
+// and the qualifiers in order. A name that is nothing but a parenthetical
+// stays whole.
 func splitQualifiers(name string) (string, []string) {
 	base := strings.TrimSpace(name)
 	var qualifiers []string
@@ -883,32 +884,19 @@ func splitQualifiers(name string) (string, []string) {
 // carries, and none when it has none.
 func stampLinks(item map[string]any) {
 	delete(item, "identifiers")
-	var links emit.Links
-	if id, ok := item["tcgplayerProductId"].(float64); ok && id != 0 {
-		links.TCGPlayerID = int(id)
-	} else if id, ok := item["tcgplayerProductId"].(int); ok && id != 0 {
-		links.TCGPlayerID = id
-	} else {
-		return
-	}
+	links := emit.Links{TCGPlayerID: productOf(item)}
 	if ids, _ := links.Identifiers(); len(ids) > 0 {
 		item["identifiers"] = ids
 	}
 }
 
-// validate decodes an encoded datastore and checks its shape: the gallery
-// blade present, every set and printing carrying its identity, every id
-// unique across cards and sealed products alike, and every product the
-// catalog types as a card carried by a printing — the zero-skip invariant,
-// checked on the encoded output so a product no rule above knew what to do
-// with stops the publish instead of quietly leaving the datastore. It
-// returns the set, printing, sealed and identified-printing counts.
 // readDocument reads the encoded output as the shared checks read a
 // datastore: one Card per printing, each priced by its card's product. What
 // only the gallery can be asked is checked here: that its card blade is
 // there, that each set names an id and a name and no id twice, and that each
-// card carries its id, name and public code. It returns the counts of the
-// gallery's own sets, cards and sealed beside the document.
+// card carries its id and name. It returns the counts of the gallery's own
+// sets, cards and sealed, and of the products its cards name, beside the
+// document.
 func readDocument(data []byte) (out validate.Document, sets, cards, sealed, identified int, err error) {
 	data, err = emit.Unwrap(data)
 	if err != nil {
@@ -971,6 +959,7 @@ func readDocument(data []byte) (out validate.Document, sets, cards, sealed, iden
 			}
 			out.Sets[set.ID] = set.Name
 		}
+		products := map[int]bool{}
 		for _, item := range blade.Cards.Items {
 			id, _ := item["id"].(string)
 			name, _ := item["name"].(string)
@@ -986,7 +975,7 @@ func readDocument(data []byte) (out validate.Document, sets, cards, sealed, iden
 			text, _ := held["tcgplayerProductId"].(string)
 			product, _ := strconv.Atoi(text)
 			if product != 0 {
-				identified++
+				products[product] = true
 			}
 			number, _ := item["number"].(string)
 			setCode, _ := item["setCode"].(string)
@@ -1013,7 +1002,7 @@ func readDocument(data []byte) (out validate.Document, sets, cards, sealed, iden
 				Identifiers: product.Identifiers,
 			})
 		}
-		return out, len(blade.Sets.Items), len(blade.Cards.Items), len(blade.Sealed.Items), identified, nil
+		return out, len(blade.Sets.Items), len(blade.Cards.Items), len(blade.Sealed.Items), len(products), nil
 	}
 	return out, 0, 0, 0, 0, errors.New("no card gallery blade in the output")
 }
@@ -1380,45 +1369,8 @@ func main() {
 			// zero.
 			_, _ = fmt.Sscanf(strings.TrimLeft(product.Extended("Number"), "0"), "%d", &collector)
 
-			// The parenthetical qualifiers become promo types, so sibling
-			// promos share one clean name and are told apart by number or
-			// by the storefront's own wording matching the types. A
-			// qualifier the name already carries is the name, on this path
-			// as on the stamped one.
-			name, qualifiers := splitQualifiers(product.Name)
-			qualifiers = unnamedQualifiers(qualifiers, name)
-			kept := keptQualifiers(qualifiers, number)
-			promoTypes := promoTypesOf(qualifiers, number)
-
-			item := map[string]any{
-				// The TCGplayer product id is the stable identity of a
-				// promo printing; group-prefixed for readability.
-				"id":                 fmt.Sprintf("%s-%d", strings.ToLower(code), product.ProductID),
-				"collectorNumber":    collector,
-				"name":               name,
-				"orientation":        "portrait",
-				"tcgplayerProductId": product.ProductID,
-				"finishes":           finishes[product.ProductID],
-				"set": map[string]any{
-					"value": map[string]any{
-						"id":    code,
-						"label": group.Name,
-					},
-				},
-				"rarity": map[string]any{
-					"value": map[string]any{
-						"id": strings.ToLower(product.Extended("Rarity")),
-					},
-				},
-				"cardImage": map[string]any{
-					"url": emit.ImageURL(product.ImageURL),
-				},
-			}
-			withPublicCode(item, code, product)
-			if len(promoTypes) > 0 {
-				item["promoTypes"] = promoTypes
-				item["variant"] = strings.Join(kept, " ")
-			}
+			item := adoptedCard(group, code, product, number, finishes[product.ProductID], nil)
+			item["collectorNumber"] = collector
 			cardDomains.stamp(item, product)
 			cardItems = append(cardItems, item)
 			added++
