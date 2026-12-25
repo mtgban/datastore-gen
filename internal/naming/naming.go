@@ -1,7 +1,7 @@
 // Package naming reads the qualifiers a TCGplayer product name carries, for
 // the builders that elect a card's name from its products by collector
-// number with no upstream witness to say which parenthetical is the name:
-// Gundam's tokens and Palworld. It splits a name into its base and its
+// number where no upstream witness says which parenthetical is the name:
+// Gundam and Palworld. It splits a name into its base and its
 // qualifiers, and says which qualifiers are only an echo of another field or
 // say where a printing came from rather than which card it is.
 package naming
@@ -94,9 +94,7 @@ var wordRe = regexp.MustCompile(`[a-z0-9']+`)
 // faction - "(MA Mode)", "(Sleeves)" - and wrong for a promo whose only
 // printings came out of one box: "Resource (RP-045) (EVX07 Resource Set)" is
 // the same Resource card the set sells, and a name carrying that is a name
-// no storefront writes and no search for the card finds. Every Palworld
-// number holds a single product, so that is the shape the election would
-// meet there every time it fired. A word list rather than a table of
+// no storefront writes and no search for the card finds. A word list rather than a table of
 // spellings, because the spellings are open-ended - every season brings
 // another judge pack or promotional box - while the words they are built
 // from are not. Whole words only: a card named "(Full Package)" is not a
