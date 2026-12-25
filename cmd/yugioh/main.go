@@ -100,11 +100,6 @@ type ygoSet struct {
 // with no priced sibling to take them from (see mintEuropeanPrints); every
 // other entry's type and attribute come from the catalog, as they always
 // have.
-// ygoCardsPayload is the cardinfo response: the cards under data.
-type ygoCardsPayload struct {
-	Data []ygoCard `json:"data"`
-}
-
 type ygoCard struct {
 	ID        int    `json:"id"`
 	Name      string `json:"name"`
@@ -114,6 +109,11 @@ type ygoCard struct {
 		Code   string `json:"set_code"`
 		Rarity string `json:"set_rarity"`
 	} `json:"card_sets"`
+}
+
+// ygoCardsPayload is the cardinfo response: the cards under data.
+type ygoCardsPayload struct {
+	Data []ygoCard `json:"data"`
 }
 
 // passcodes is what YGOPRODeck's card list says about Konami's passcodes:
@@ -871,8 +871,9 @@ func main() {
 	build.LogCatalogf(&catalog, "; ygoprodeck: %d sets over %d codes", len(ygo), len(datesByCode))
 
 	// Konami's passcodes, joined onto the printings by collector number.
-	// A source that will not answer costs the annotation and nothing else:
-	// the datastore is the catalog's, and the passcode rides along on it.
+	// A source that will not answer costs the passcodes, the names' witness
+	// and every European first print, which the baseline guard refuses; see
+	// "New dependency" in docs/yugioh-european-prints.md.
 	var codes passcodes
 	var ygoCardList []ygoCard
 	cardsData, err := emit.Upstream{
@@ -1022,7 +1023,8 @@ func main() {
 	// tests the renaming above applies decide it - the prefix names no set
 	// already, and no other group's cards use it - because a split that
 	// took a name in use would be the collision the suffixing exists to
-	// avoid, in a new place.
+	// avoid, in a new place. A prefix is read as written, zeros included:
+	// DL9 is Duelist League Series 9 and DL09 is Duelist League 2010.
 	//
 	// What is not numbered stays where it was. A shelf of tokens holds 90
 	// cards with no number beside 39 that have one, and the 90 have said
@@ -1624,11 +1626,6 @@ func initials(rarity string) string {
 	return string(out)
 }
 
-// generalPromotion drops what a promotion is not: which instalment of it this
-// was and which year it ran. Both are facts about the printing that its
-// number, its set and its variant already carry, and keeping them made a
-// promo type of every running - "Back to Duel April 2022" and "Back to Duel
-// June 2022" naming nothing in common.
 // attribute is the card's own DARK or LIGHT, said one way. The catalog
 // writes the same attribute in three cases - "DARK" on 11,217 products,
 // "Dark" on 275, and "EARTh" once - and a consumer comparing it against the
@@ -1754,6 +1751,11 @@ func promoReleaseDate(tag, setDate string) string {
 	return fmt.Sprintf("%s-%02d-01", year, month)
 }
 
+// generalPromotion drops what a promotion is not: which instalment of it this
+// was and which year it ran. Both are facts about the printing that its
+// number, its set and its variant already carry, and keeping them would make
+// a promo type of every running - "Back to Duel April 2022" and "Back to Duel
+// June 2022" naming nothing in common.
 func generalPromotion(tag string) string {
 	// When a promotion ran is not what it is. A year says so outright and a
 	// month says so beside one, so both come off - "Back to Duel April 2022"
