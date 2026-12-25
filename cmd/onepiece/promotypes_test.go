@@ -71,6 +71,15 @@ func TestPromoTypesOf(t *testing.T) {
 		{"Nami (Premium Card Collection -Live Action Edition Vol. 2 Baroque Works-)",
 			[]string{"premiumcardcollection"}, "live action edition vol. 2 baroque works"},
 		{"Jozu (Store Championship 2023 Participation Pack Vol. 1)", []string{"storechampionship", "participationpack"}, "vol. 1"},
+
+		// One promotion, one token.
+		{"DON!! Card (Tin Pack Set Vol. 1 -Gol.D.Roger-)", []string{"tinpackset"}, "vol. 1 gol.d.roger"},
+		{"Sabo (Tin Pack Set Vol. 2)", []string{"tinpackset"}, "vol. 2"},
+		{"Nami (Heroines Battle Pack)", []string{"heroinesbattle"}, ""},
+		{"Nami (Heroines Battle Winner Pack)", []string{"heroinesbattle", "winnerpack"}, ""},
+		// The loader reads a token as a run of the listing's words, so a label
+		// the catalog writes apart stays apart.
+		{"Portgas.D.Ace (Treasure Cup 2026) (Store)", []string{"treasurecup", "store"}, ""},
 	} {
 		card := decompose(tcgplayer.Product{Name: test.product}, "")
 		quals, _, _ := splitQuals(card.quals)

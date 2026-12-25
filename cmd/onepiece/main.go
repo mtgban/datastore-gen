@@ -576,7 +576,7 @@ const releaseEvent = "release event"
 var shelfHeads = handtable.NewList("shelfHeads",
 	"premium card collection", "official playmat", "sound loader",
 	"special goods set", "illustration box", "learn together deck set",
-	"ultra deck",
+	"ultra deck", "tin pack set",
 )
 
 // shelfTails are the products a label names after what it collects: "Seven
@@ -688,14 +688,15 @@ func noteWhen(entry *emit.Card, statedOn map[*emit.Card]stated, year, month, ins
 // promoSpellings write a promotion's name where the label the catalog hands
 // over is not one: a plural of a name spelled singular everywhere else, a
 // placing named as the act rather than the holder, the game's own name in
-// front of its own product, and a "Promo" the same promotion's other
-// labels leave off. An abbreviation is not one of them - "CS" is
+// front of its own product, and a "Promo" or a "Pack" the same promotion's
+// other labels leave off. An abbreviation is not one of them - "CS" is
 // what a listing says, and folding it left such a listing with one word of
 // two to answer on. Only the
 // token folds - the variant keeps the catalog's wording, because that is
 // the wording a listing arrives in, and a printing whose variant no longer
 // holds it comes back as the wrong printing or as none.
 var promoSpellings = handtable.New("promoSpellings", map[string]string{
+	"heroines battle pack":      "heroines battle",
 	"offline regionals":         "offline regional",
 	"one piece anniversary set": "anniversary set",
 	"one piece film red promo":  "one piece film red",
