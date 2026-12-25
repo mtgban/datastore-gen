@@ -13,24 +13,23 @@ import (
 // slug, a long one holding a set's name, or one saying its printing's rarity
 // or finish comes off that printing, and the catalog's wording stays in its
 // variant. A builder runs it on its encoded output; it hands the bytes back
-// untouched when nothing has to come off, and otherwise the document
-// re-encoded with a line for each token it set aside.
+// untouched when nothing has to come off, and otherwise the same document
+// without those tokens, its keys in their order, and a line for each token.
 func Fit(encoded []byte) ([]byte, []string, error) {
-	var whole struct {
-		Meta struct {
-			Date string `json:"date"`
-		} `json:"meta"`
-		Data map[string]any `json:"data"`
-	}
+	var whole map[string]any
 	decoder := json.NewDecoder(bytes.NewReader(encoded))
 	decoder.UseNumber()
 	if err := decoder.Decode(&whole); err != nil {
 		return nil, nil, err
 	}
-	published := publishedSlugs(setNamesOf(whole.Data))
+	data, err := emit.UnwrapDocument(whole)
+	if err != nil {
+		return nil, nil, err
+	}
+	published := publishedSlugs(setNamesOf(data))
 
 	var setAside []string
-	for _, card := range cardsOf(whole.Data) {
+	for _, card := range cardsOf(data) {
 		rarity := Slug(say(card["rarity"]))
 		sold := objects(card["printings"])
 		finishes := []string{Slug(say(card["finish"]))}
@@ -45,11 +44,11 @@ func Fit(encoded []byte) ([]byte, []string, error) {
 	if len(setAside) == 0 {
 		return encoded, nil, nil
 	}
-	var out bytes.Buffer
-	if err := json.NewEncoder(&out).Encode(emit.Envelope(whole.Meta.Date, whole.Data)); err != nil {
+	out, err := inOrder(encoded, whole)
+	if err != nil {
 		return nil, nil, err
 	}
-	return out.Bytes(), setAside, nil
+	return out, setAside, nil
 }
 
 // fit keeps the tokens of one card or printing that Check reads as tokens,
