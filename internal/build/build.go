@@ -317,10 +317,17 @@ func (t SetTally) LogEmpty() {
 // see it - the code still resolves for every card naming it, it just names
 // the wrong set.
 func (t SetTally) Recount(sets map[string]*emit.Set) {
+	if err := t.recount(sets); err != nil {
+		log.Fatalln(err)
+	}
+}
+
+func (t SetTally) recount(sets map[string]*emit.Set) error {
 	if len(sets) != t.Populated {
-		log.Fatalf("emitted %d sets for %d populated catalog groups; refusing to publish",
+		return fmt.Errorf("emitted %d sets for %d populated catalog groups; refusing to publish",
 			len(sets), t.Populated)
 	}
+	return nil
 }
 
 // Shelf says where a sealed product is filed: its set code and release date.
@@ -540,8 +547,15 @@ func CheckCrowded(crowded []string) error {
 // and the game's rules, recounts the sealed side, and writes it once the
 // baseline guard lets it through.
 func (b *Build) Publish(doc *emit.Datastore, c Contract) {
+	if err := b.publish(doc, c); err != nil {
+		log.Fatalln(err)
+	}
+}
+
+// publish is Publish returning what refused the build.
+func (b *Build) publish(doc *emit.Datastore, c Contract) error {
 	if err := CheckCrowded(doc.Identify()); err != nil {
-		log.Fatalln("identifiers:", err)
+		return fmt.Errorf("identifiers: %w", err)
 	}
 	buf := b.Encode(doc)
 
@@ -550,17 +564,17 @@ func (b *Build) Publish(doc *emit.Datastore, c Contract) {
 	// fail here, not in every consumer.
 	counted, err := validate.Datastore(buf.Bytes(), c.Finishes, b.Rules)
 	if err != nil {
-		log.Fatalln("validation:", err)
+		return fmt.Errorf("validation: %w", err)
 	}
 	log.Printf("validated: %d sets, %d cards, %d sealed", counted.Sets, counted.Cards, counted.Sealed)
 	if counted.Cards != len(doc.Cards) || counted.Sealed != len(doc.Sealed) {
-		log.Fatalf("emitted %d cards, %d sealed but read back %d, %d; refusing to publish",
+		return fmt.Errorf("emitted %d cards, %d sealed but read back %d, %d; refusing to publish",
 			len(doc.Cards), len(doc.Sealed), counted.Cards, counted.Sealed)
 	}
 	if err := c.checkSealed(counted.Sealed); err != nil {
-		log.Fatalln(err)
+		return err
 	}
-	b.Write(buf)
+	return b.write(buf)
 }
 
 // Encode reports the hand tables, wraps the document in the envelope and
