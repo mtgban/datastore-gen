@@ -270,6 +270,9 @@ func restatesNumber(tail, num string) bool {
 type pitchIndex struct {
 	pitchAt  map[string]string
 	numberAt map[string]string
+	// unsold holds, per number and card name, the pitch the dataset prints
+	// there, where no row of the number names a product.
+	unsold map[string]string
 }
 
 // setPrefix is the set a collector number names, its leading letters.
@@ -284,10 +287,17 @@ func numberAtKey(number, name, color string) string {
 }
 
 func newPitchIndex(rows []fabRow) pitchIndex {
-	idx := pitchIndex{pitchAt: map[string]string{}, numberAt: map[string]string{}}
+	idx := pitchIndex{pitchAt: map[string]string{}, numberAt: map[string]string{}, unsold: map[string]string{}}
+	mapped := map[string]bool{}
+	for _, row := range rows {
+		mapped[row.ID] = mapped[row.ID] || row.ProductID != ""
+	}
 	for _, row := range rows {
 		color := pitchColors[strings.TrimSpace(row.Pitch)]
 		number := strings.ToUpper(emit.QueryNumber(row.ID))
+		if number != "" && !mapped[row.ID] {
+			idx.unsold[pitchAtKey(number, row.Name)] = color
+		}
 		if color == "" || number == "" {
 			continue
 		}
@@ -320,7 +330,7 @@ func (idx pitchIndex) ownNumber(p tcgplayer.Product, num string) (string, bool) 
 		color = match[1]
 	}
 	head, _, _ := strings.Cut(p.Name, " - ")
-	name := strings.TrimSpace(parenRe.ReplaceAllString(head, ""))
+	name := bareName(head)
 	at := idx.pitchAt[pitchAtKey(num, name)]
 	if num == "" || color == "" || at == "" || at == color {
 		return num, false
@@ -328,6 +338,51 @@ func (idx pitchIndex) ownNumber(p tcgplayer.Product, num string) (string, bool) 
 	own := idx.numberAt[numberAtKey(num, name, color)]
 	return cmp.Or(own, num), own != ""
 }
+
+// tailNumber is the number a product's name ends on, where the Number field
+// disagrees and the dataset prints that very card there and maps it to no
+// product: "Drag Down (Red) - FAB442" is filed at PEN331, the pack card it
+// reprints. Any other disagreement leaves the field's number standing.
+func (idx pitchIndex) tailNumber(p tcgplayer.Product, num string) (string, bool) {
+	head, tail, found := strings.Cut(p.Name, " - ")
+	tail = strings.TrimSpace(tail)
+	if !found || num == "" || !numTailRe.MatchString(tail) || restatesNumber(tail, num) {
+		return num, false
+	}
+	color, unsold := idx.unsold[pitchAtKey(tail, bareName(head))]
+	own := pitchColor(p)
+	if match := pitchInName.FindStringSubmatch(p.Name); match != nil {
+		own = match[1]
+	}
+	if !unsold || color != "" && own != "" && color != own {
+		return num, false
+	}
+	return tail, true
+}
+
+// bareName is a card's name without its parentheticals: the pitch, the
+// treatment and the other labels the two sources write differently.
+func bareName(name string) string {
+	return strings.TrimSpace(parenRe.ReplaceAllString(name, ""))
+}
+
+// numberFaces are the numbers of a fused card's faces, "WTR040//WTR113" or
+// "NUU028/NUU029", or none where the number is one card's.
+func numberFaces(number string) []string {
+	faces := strings.FieldsFunc(number, func(r rune) bool { return r == '/' })
+	if len(faces) < 2 {
+		return nil
+	}
+	return faces
+}
+
+// treatmentNumber matches a number the catalog writes a treatment on, IAR222-MV
+// for the Marvel at IAR222. LGS360-FUN003 is one copy of twenty instead, and
+// the dataset's LGS360 is what a listing naming none of them means.
+var treatmentNumber = regexp.MustCompile(`^([A-Z]+[0-9]+)-[A-Z]+$`)
+
+// deckNumber matches a number made of its set's letters and digits alone.
+var deckNumber = regexp.MustCompile(`^([A-Z]+)([0-9]+)$`)
 
 // single is one card product, its name split into the base name, the
 // parenthetical qualifiers, and the collector number.
@@ -401,6 +456,26 @@ func decompose(p tcgplayer.Product, num string, witnessed bool) single {
 		baseName: strings.Join(strings.Fields(name), " "),
 		quals:    quals,
 	}
+}
+
+// catalogNumber respells a dataset number with the letters the catalog numbers
+// most of its set's cards with, AUA029 as ARA029, or returns it as it is where
+// they agree or no letters are most of them.
+func catalogNumber(number string, prefixes map[string]int) string {
+	parts := deckNumber.FindStringSubmatch(number)
+	if parts == nil {
+		return number
+	}
+	var total int
+	for _, n := range prefixes {
+		total += n
+	}
+	for prefix, n := range prefixes {
+		if prefix != "" && n*2 > total {
+			return prefix + parts[2]
+		}
+	}
+	return number
 }
 
 // promoGroups reports which catalog groups hand out promotional printings.
@@ -604,6 +679,10 @@ func main() {
 			// the whole id, as it is for the numberless Pokemon singles.
 			unnumbered++
 		}
+		if tail, taken := pitches.tailNumber(product, num); taken {
+			log.Printf("number: %q (%d) is filed at %s; the dataset prints it at the number its name says", product.Name, product.ProductID, num)
+			num = tail
+		}
 		own, witnessed := pitches.ownNumber(product, num)
 		if witnessed {
 			renumbered = append(renumbered, fmt.Sprintf("%q (%d) %s -> %s", product.Name, product.ProductID, num, own))
@@ -738,6 +817,17 @@ func main() {
 	// group, so a set the two sources code differently can be joined by
 	// where its cards actually are rather than by what it is called.
 	groupsByDatasetSet := map[string]map[int]int{}
+	// The letters the catalog opens those products' numbers with, counted
+	// per set, and the products at each number and name.
+	prefixesByDatasetSet := map[string]map[string]int{}
+	numberOfCard := map[int]string{}
+	cardsAt := map[string][]int{}
+	for _, s := range singles {
+		number := strings.ToUpper(emit.QueryNumber(s.number))
+		numberOfCard[s.product.ProductID] = number
+		key := pitchAtKey(number, bareName(s.baseName))
+		cardsAt[key] = append(cardsAt[key], s.product.ProductID)
+	}
 	var unknownIDs int
 	for _, row := range fabRows {
 		if row.ProductID == "" {
@@ -780,8 +870,10 @@ func main() {
 		if setID != "" {
 			if groupsByDatasetSet[setID] == nil {
 				groupsByDatasetSet[setID] = map[int]int{}
+				prefixesByDatasetSet[setID] = map[string]int{}
 			}
 			groupsByDatasetSet[setID][groupOfCard[productID]]++
+			prefixesByDatasetSet[setID][setPrefix.FindString(numberOfCard[productID])]++
 		}
 	}
 	if tooMany(unreadableIDs, mappedRows) {
@@ -868,26 +960,28 @@ func main() {
 	// the catalog alone.
 	//
 	// A number is carried when the catalog sells it, and the catalog says
-	// so three ways. It spells the number itself on a product. It spells
+	// so four ways. It spells the number itself on a product. It spells
 	// both faces of a fused token on one product, "WTR040 // WTR113",
-	// where the dataset numbers each face alone. And it sells the card
-	// under a number of its own - RNR001 for the deck the dataset numbers
-	// RHI001, FAB384 for the product whose name says FAB385 - which only
-	// the product id the dataset writes on the row can tell. Reading the
-	// number alone minted 250 twins of priced products, unpriced, filed in
-	// 22 sets that were mostly the catalog's own groups under another code.
+	// where the dataset numbers each face alone. It writes a treatment on
+	// the number, IAR222-MV for the Marvel the dataset has at IAR222. And it
+	// sells the card under a number of its own - RNR001 for the deck the
+	// dataset numbers RHI001, FAB384 for the product whose name says FAB385
+	// - which the product id the dataset writes on the row can tell, or the
+	// letters its set's other rows sell under where the row has none.
 	catalogNumbers := map[string]bool{}
 	faceNumbers := map[string]bool{}
+	treatedCards := map[string]bool{}
 	for _, s := range singles {
 		if s.number == "" {
 			continue
 		}
 		number := foldPadding(strings.ToUpper(emit.QueryNumber(s.number)))
 		catalogNumbers[number] = true
-		if faces := strings.Split(number, "//"); len(faces) > 1 {
-			for _, face := range faces {
-				faceNumbers[face] = true
-			}
+		for _, face := range numberFaces(number) {
+			faceNumbers[face] = true
+		}
+		if match := treatmentNumber.FindStringSubmatch(number); match != nil {
+			treatedCards[pitchAtKey(match[1], bareName(s.baseName))] = true
 		}
 	}
 	// The catalog group a dataset set sells under: the one most of its
@@ -927,13 +1021,17 @@ func main() {
 	}
 	mintable := map[string][]fabRow{}
 	var mintableOrder []string
-	var coveredByFace, coveredByProduct, coveredByName int
+	var coveredByFace, coveredByProduct, coveredByTreatment, coveredByPrefix, coveredByName int
 	for _, row := range fabRows {
 		number := strings.ToUpper(emit.QueryNumber(row.ID))
 		// Compared blind to padding, so a number the catalog spells with
 		// a zero more than the dataset is still the number it sells.
 		key := foldPadding(number)
 		if number == "" || catalogNumbers[key] {
+			continue
+		}
+		if treatedCards[pitchAtKey(number, row.Name)] {
+			coveredByTreatment++
 			continue
 		}
 		if faceNumbers[key] {
@@ -943,6 +1041,18 @@ func main() {
 		if _, sold := productByNumber[key]; sold {
 			coveredByProduct++
 			continue
+		}
+		// The product takes the row's id, which is the number a listing
+		// reading the card itself asks for.
+		if own := catalogNumber(number, prefixesByDatasetSet[emit.SetCodeOf(row.SetID)]); own != number {
+			if products := cardsAt[pitchAtKey(own, row.Name)]; len(products) == 1 {
+				log.Printf("dataset printing %s is the %q the catalog sells at %s, with the rest of its set; not minted", row.ID, row.Name, own)
+				if fabIDs[products[0]] == "" {
+					fabIDs[products[0]] = row.ID
+				}
+				coveredByPrefix++
+				continue
+			}
 		}
 		if _, seen := mintable[number]; !seen {
 			mintableOrder = append(mintableOrder, number)
@@ -990,8 +1100,8 @@ func main() {
 	}
 	log.Printf("dataset printings the catalog has no product for: %d rows over %d collector numbers in %d sets",
 		mintableRows, len(mintableOrder), len(mintableBySet))
-	log.Printf("dataset printings the catalog sells under a number of its own: %d rows by the product they map to, %d as one face of a fused product, %d by name beside a numberless product",
-		coveredByProduct, coveredByFace, coveredByName)
+	log.Printf("dataset printings the catalog sells under a number of its own: %d rows by the product they map to, %d as one face of a fused product, %d under a number wearing a treatment, %d under the letters its set sells under, %d by name beside a numberless product",
+		coveredByProduct, coveredByFace, coveredByTreatment, coveredByPrefix, coveredByName)
 
 	// Emit. Sets are the catalog groups under their repaired codes; ids
 	// embed the product id so they survive any upstream renumbering.
@@ -1440,6 +1550,10 @@ var catalogFixes = handtable.New("catalogFixes", map[int]productFix{
 	695228: {name: "Heaven's Claws (Blue)", number: "OMN174"},
 	700890: {number: "JDG082"},
 	701474: {number: "JDG070"},
+	702037: {number: "ZEN029"},
+	735277: {name: "Take Aim (Red) (Marvel) - TNP049", number: "TNP049"},
+	735278: {name: "Take Aim (Yellow) (Marvel) - TNP050", number: "TNP050"},
+	735279: {name: "Take Aim (Blue) (Marvel) - TNP051", number: "TNP051"},
 })
 
 // fixProduct applies a product's catalogFixes row, if it still changes

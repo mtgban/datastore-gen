@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"slices"
 	"testing"
 
 	"github.com/mtgban/go-tcgplayer"
@@ -100,6 +101,95 @@ func TestOwnNumberTakesTheDatasetsPitch(t *testing.T) {
 		got, moved := idx.ownNumber(catalogProduct(t, test.name, test.number, test.pitch), test.number)
 		if got != test.want || moved != test.moved {
 			t.Errorf("ownNumber(%q, %q) = %q, %v; want %q, %v", test.name, test.number, got, moved, test.want, test.moved)
+		}
+	}
+}
+
+// TestTailNumberNeedsTheDatasetsWord pins when the number a name ends on is
+// taken over a Number field that disagrees: the dataset prints that card there
+// and maps it to no product.
+func TestTailNumberNeedsTheDatasetsWord(t *testing.T) {
+	idx := newPitchIndex([]fabRow{
+		{ID: "PEN331", Name: "Drag Down", Pitch: "1", ProductID: "676497"},
+		{ID: "FAB442", Name: "Drag Down", Pitch: "1"},
+		{ID: "LSS003", Name: "Taylor"},
+		{ID: "LGS247", Name: "Goblet of Bloodrun Wine", Pitch: "3", ProductID: "542292"},
+		{ID: "HER052", Name: "Iyslander", ProductID: "262960"},
+	})
+	for _, test := range []struct {
+		name, number, pitch, want string
+		moved                     bool
+	}{
+		{"Drag Down (Red) - FAB442", "PEN331", "1", "FAB442", true},
+		{"Taylor - LSS003", "LSS003-CF", "", "LSS003", true},
+		// Another pitch of the card, another card, a printing another
+		// product sells, and a tail the field already says.
+		{"Drag Down (Blue) - FAB442", "PEN333", "3", "PEN333", false},
+		{"Swing Big - LGS247 (Extended Art)", "LGS427", "1", "LGS427", false},
+		{"Iyslander - HER052", "SIY001", "", "SIY001", false},
+		{"Drag Down (Red) - FAB442", "FAB442", "1", "FAB442", false},
+		{"Taylor", "LSS003-CF", "", "LSS003-CF", false},
+	} {
+		got, moved := idx.tailNumber(catalogProduct(t, test.name, test.number, test.pitch), test.number)
+		if got != test.want || moved != test.moved {
+			t.Errorf("tailNumber(%q, %q) = %q, %v; want %q, %v", test.name, test.number, got, moved, test.want, test.moved)
+		}
+	}
+}
+
+// TestNumberFaces pins that a fused number is split on either slash the
+// catalog writes, and that one card's number has no faces.
+func TestNumberFaces(t *testing.T) {
+	for _, test := range []struct {
+		number string
+		want   []string
+	}{
+		{"WTR040//WTR113", []string{"WTR040", "WTR113"}},
+		{"NUU028/NUU029", []string{"NUU028", "NUU029"}},
+		{"WTR040", nil},
+		{"", nil},
+	} {
+		if got := numberFaces(test.number); !slices.Equal(got, test.want) {
+			t.Errorf("numberFaces(%q) = %q, want %q", test.number, got, test.want)
+		}
+	}
+}
+
+// TestCatalogNumberTakesTheLettersMostOfTheSetSellsUnder pins the respelling
+// and the numbers it leaves alone.
+func TestCatalogNumberTakesTheLettersMostOfTheSetSellsUnder(t *testing.T) {
+	for _, test := range []struct {
+		number   string
+		prefixes map[string]int
+		want     string
+	}{
+		{"AUA029", map[string]int{"ARA": 28}, "ARA029"},
+		{"HER156", map[string]int{"HER": 160, "FAB": 2}, "HER156"},
+		{"AUA029", map[string]int{"ARA": 14, "ROS": 14}, "AUA029"},
+		{"AUA029", nil, "AUA029"},
+		{"AUA029-A", map[string]int{"ARA": 28}, "AUA029-A"},
+	} {
+		if got := catalogNumber(test.number, test.prefixes); got != test.want {
+			t.Errorf("catalogNumber(%q, %v) = %q, want %q", test.number, test.prefixes, got, test.want)
+		}
+	}
+}
+
+// TestTreatmentNumber pins that a suffix of letters is a treatment of the
+// number and one holding digits is not.
+func TestTreatmentNumber(t *testing.T) {
+	for _, test := range []struct{ number, want string }{
+		{"IAR222-MV", "IAR222"},
+		{"LSS003-CF", "LSS003"},
+		{"LGS360-FUN003", ""},
+		{"IAR222", ""},
+	} {
+		var got string
+		if match := treatmentNumber.FindStringSubmatch(test.number); match != nil {
+			got = match[1]
+		}
+		if got != test.want {
+			t.Errorf("%s is a treatment of %q, want %q", test.number, got, test.want)
 		}
 	}
 }
