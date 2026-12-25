@@ -370,7 +370,9 @@ What is a token and what is not, the same in every builder:
 The checks `internal/vocabulary.Check` runs on a built file: `NotSlugs`
 (a token that is not a slug), `TooLong` (past 22 characters *and* holding a
 published set name), `RarityEchoes`, `FinishEchoes`, and `Alike` (two
-printings no published field tells apart).
+printings no published field tells apart). Different products alike that way
+are `Shared` instead, logged and published, up to the
+`emit.SharedIdentityLimit` pairs the re-read lets through (§4).
 
 ### 3.2 `watermark`, the mark
 

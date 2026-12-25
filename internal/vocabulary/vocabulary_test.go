@@ -2,10 +2,13 @@ package vocabulary
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/mtgban/datastore-gen/internal/emit"
 )
 
 // TestCheckReadsTheRules pins each rule against a printing that breaks it
@@ -195,7 +198,8 @@ func envelope(payload string) []byte {
 }
 
 // TestIdentifiersTellNoPrintingApart pins that two printings differing only
-// in the ids they carry are still alike.
+// in the ids they carry are still alike, and that two products so alike are
+// a double listing to publish rather than a problem to stop at.
 func TestIdentifiersTellNoPrintingApart(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "game.json")
 	body := `{"cards":[
@@ -208,7 +212,41 @@ func TestIdentifiersTellNoPrintingApart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if found := Check(printings, nil); len(found.Alike) != 1 {
-		t.Errorf("Check() found %v, want the two printings alike", found.Lines())
+	if found := Check(printings, nil); len(found.Shared) != 1 || found.Any() {
+		t.Errorf("Check() found %+v, want the two printings shared and nothing refused", found)
+	}
+}
+
+// TestADoubleListingIsPublishedAndAPileIsNot pins that the check stands what
+// the builders publish: different products alike up to the limit the re-read
+// holds them to, a pair counted once however many finishes it sells, and
+// never one product alike with itself.
+func TestADoubleListingIsPublishedAndAPileIsNot(t *testing.T) {
+	listed := func(pairs int) []Printing {
+		var out []Printing
+		for i := range pairs {
+			for _, finish := range []string{"Normal", "Foil"} {
+				for _, product := range []string{"first", "again"} {
+					out = append(out, Printing{
+						ID:     fmt.Sprintf("%d_%s_%s", i, product, finish),
+						Bearer: fmt.Sprintf("product %d %s", i, product),
+						Facts:  map[string]any{"number": i, "finish": finish},
+					})
+				}
+			}
+		}
+		return out
+	}
+	limit := emit.SharedIdentityLimit
+	if found := Check(listed(limit), nil); found.Any() || len(found.Shared) != 2*limit {
+		t.Errorf("%d double listings: refused %v, shared %v", limit, found.Lines(), found.Shared)
+	}
+	if found := Check(listed(limit+1), nil); len(found.Alike) != 2*(limit+1) || len(found.Shared) != 0 {
+		t.Errorf("%d double listings: refused %v, shared %v", limit+1, found.Lines(), found.Shared)
+	}
+	twice := listed(1)
+	twice[1].Bearer = twice[0].Bearer
+	if found := Check(twice, nil); len(found.Alike) != 1 || len(found.Shared) != 1 {
+		t.Errorf("one product twice: refused %v, shared %v", found.Lines(), found.Shared)
 	}
 }

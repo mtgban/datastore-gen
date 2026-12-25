@@ -143,6 +143,7 @@ func ReadDatastore(path string) ([]Printing, error) {
 		}
 		printing := Printing{
 			ID:         say(card["id"]),
+			Bearer:     bearerOf(card),
 			Rarity:     say(card["rarity"]),
 			Finish:     say(card["finish"]),
 			PromoTypes: tokensOf(card["promoTypes"]),
@@ -181,6 +182,16 @@ func ReadDatastore(path string) ([]Printing, error) {
 		}
 	}
 	return out, nil
+}
+
+// bearerOf names what is sold as a card's printings: its TCGplayer product,
+// or the card itself where it names none.
+func bearerOf(card map[string]any) string {
+	ids, _ := card["identifiers"].(map[string]any)
+	if product := say(ids["tcgplayerProductId"]); product != "" {
+		return "product " + product
+	}
+	return "card " + say(card["id"])
 }
 
 // tokensOf reads a card's promo types, which a datastore holds as a list of
