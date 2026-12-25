@@ -429,6 +429,27 @@ type single struct {
 	rarityNamed string
 }
 
+// collectorNumber is the number a product is filed at, spelled the way a
+// query can carry it. "N/A" is the catalog's spelling for a product with none.
+func collectorNumber(product tcgplayer.Product) string {
+	number := emit.QueryNumber(product.Extended("Number"))
+	if strings.EqualFold(number, "N/A") {
+		return ""
+	}
+	return number
+}
+
+// numberPrefix is the set code a collector number opens with, LOB for
+// LOB-EN001, or "" where the number has none or opens with what no set code
+// can be. The second leaves the one product on its shelf's own set.
+func numberPrefix(number string) string {
+	prefix, _, found := strings.Cut(strings.ToUpper(number), "-")
+	if !found || prefix != emit.SetCodeOf(prefix) {
+		return ""
+	}
+	return prefix
+}
+
 // decompose strips the collector number worn as decoration (a dash
 // suffix, a parenthetical repeat, a bare numeric parenthetical) and the
 // qualifiers that only restate the product's Rarity, keeping the rest for
@@ -918,8 +939,12 @@ func main() {
 		if !slices.Contains(tcgSingles, product.ProductType) {
 			continue
 		}
-		prefix, _, found := strings.Cut(strings.ToUpper(product.Extended("Number")), "-")
-		if !found || prefix == "" {
+		number := collectorNumber(product)
+		prefix := numberPrefix(number)
+		if prefix == "" {
+			if strings.Contains(number, "-") {
+				log.Printf("number: %q (%d) is numbered %s, which opens with no set code; it stays on its shelf's set", product.Name, product.ProductID, number)
+			}
 			continue
 		}
 		if prefixes[product.GroupID] == nil {
@@ -1032,10 +1057,8 @@ func main() {
 	// several sets' worth.
 	cardSet := func(s single) string {
 		if split := splitCodes[s.product.GroupID]; split != nil {
-			if prefix, _, found := strings.Cut(strings.ToUpper(s.number), "-"); found {
-				if code, ok := split[prefix]; ok {
-					return code
-				}
+			if code, ok := split[numberPrefix(s.number)]; ok {
+				return code
 			}
 		}
 		return setCodes[s.product.GroupID]
@@ -1102,16 +1125,13 @@ func main() {
 	}
 
 	// Split the products: every single becomes card entries, the
-	// non-single types become sealed. "N/A" is the catalog's spelling for
-	// a product with no number, and a product with none is still a card.
+	// non-single types become sealed. A product with no number is still a
+	// card.
 	split := build.SplitProducts(&catalog, tcgSingles, printings)
 	var singles []single
 	var unnumbered int
 	for _, product := range split.Cards {
-		num := product.Extended("Number")
-		if strings.EqualFold(num, "N/A") {
-			num = ""
-		}
+		num := collectorNumber(product)
 		if num == "" {
 			unnumbered++
 		}
