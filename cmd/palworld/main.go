@@ -54,6 +54,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -119,17 +120,23 @@ func upstreamSetCode(u palworldCard) string {
 // Bushiroad numbers the English cards with an E the Japanese ones do not
 // have, the upstream publishes the Japanese form, and the catalog publishes
 // the English one; the datastore follows the card TCGplayer sells.
+// A parallel's rarity follows with no dash, which upstream writes:
+// "BP03-047-OSR" is EBP03-047OSR.
 func englishNumber(number string) string {
+	number = dashedRarityRe.ReplaceAllString(number, "$1$2")
 	if number == "" || strings.HasPrefix(number, "E") {
 		return number
 	}
 	return "E" + number
 }
 
-// japaneseNumber is the same number with the prefix set aside, which is what
-// the two sources can be read alike by.
-func japaneseNumber(number string) string {
-	return strings.TrimPrefix(number, "E")
+// dashedRarityRe is a collector number with its rarity set off by a dash.
+var dashedRarityRe = regexp.MustCompile(`(\d)-([A-Za-z]+)$`)
+
+// numberKey is a collector number reduced to what the two sources can be
+// read alike by: the English prefix and the separators set aside.
+func numberKey(number string) string {
+	return strings.TrimLeft(strings.ToUpper(strings.ReplaceAll(number, "-", "")), "E")
 }
 
 // fetchCards reads the whole card list, following the API's paging. A local
@@ -485,19 +492,18 @@ func main() {
 	// shares its number. Its id holds no product id at all, which is what
 	// keeps the two namespaces apart: a catalog id always carries
 	// "_<product id>" before its finish suffix and a minted one never can.
-	// The catalog files each rarity at a number of its own and the
-	// upstream folds them into the base card, so a base number the catalog
-	// sells covers every printing upstream knows about.
+	// The catalog files each rarity at a number of its own; upstream folds
+	// most into the base card and lists some parallels of BP03 apart.
 	carriedNumbers := map[string]bool{}
 	for _, s := range singles {
 		if s.number != "" {
-			carriedNumbers[japaneseNumber(s.number)] = true
+			carriedNumbers[numberKey(s.number)] = true
 		}
 	}
 	var minted, unplaced, unrated int
 	mintedIDs := map[string]bool{}
 	for _, u := range upstream {
-		if u.Number == "" || carriedNumbers[japaneseNumber(u.Number)] {
+		if u.Number == "" || carriedNumbers[numberKey(u.Number)] {
 			continue
 		}
 		code := upstreamSetCode(u)
