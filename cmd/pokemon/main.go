@@ -375,6 +375,20 @@ func main() {
 	// what the entry publishes as its promo types - the one exception being
 	// a qualifier tcgdex prints as part of the name itself.
 	pokemon := pokemonNames(cardsResponse.Cards)
+	codes := map[string]bool{}
+	for _, group := range catalog.Groups {
+		codes[group.Abbreviation] = true
+	}
+	var tailQuals int
+	for i := range singles {
+		s := &singles[i]
+		base, tail := tailQual(s.baseName, pokemon, codes)
+		if tail != "" {
+			s.baseName, s.quals = base, append([]qual{{text: tail, tail: true}}, s.quals...)
+			tailQuals++
+		}
+	}
+	log.Printf("name qualifiers: %d hung off a dash, naming a deck or a set", tailQuals)
 	nameQuals := dexNameQuals(cardsResponse.Cards)
 	var keptQuals, droppedLabels int
 	for i := range singles {
@@ -1012,6 +1026,7 @@ func main() {
 	// Pearl]" at 076/130.
 	facts := published{
 		pokemon:  pokemon,
+		codes:    codes,
 		setNames: map[string]bool{},
 		tails:    map[string]bool{},
 	}

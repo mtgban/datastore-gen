@@ -47,6 +47,43 @@ var numberJoinRe = regexp.MustCompile(`^(\S.*?)\s+-\s+#?([0-9]+[a-zA-Z]?(?:/[0-9
 // unnumberedRe matches the word and nothing else around it.
 var unnumberedRe = regexp.MustCompile(`(?i)\bunnumbered\b`)
 
+// setNumberRe splits a set code from the number behind it, "MEE 007".
+var setNumberRe = regexp.MustCompile(`^([A-Z][A-Z0-9]{1,3}) ([0-9]{1,3})$`)
+
+// tailQual splits off the label a name hangs off a dash of its own: the deck
+// a card came in, with its place or without ("Ampharos - Pikachu 28",
+// "Bisharp - Darkrai Deck"), or the set its number belongs to ("Basic Darkness
+// Energy - MEE 007"). A tail naming neither, "Victory Medal - 2008-2009", is
+// part of the name.
+func tailQual(base string, pokemon, codes map[string]bool) (string, string) {
+	idx := strings.LastIndex(base, " - ")
+	if idx <= 0 {
+		return base, ""
+	}
+	tail := strings.TrimSpace(base[idx+3:])
+	if tailMark(tail, pokemon, codes) == "" {
+		return base, ""
+	}
+	return strings.TrimSpace(base[:idx]), tail
+}
+
+// tailMark is the mark a label read by tailQual leaves: the deck, with the
+// card's place in it where the label has one, or the set code and its number.
+func tailMark(tail string, pokemon, codes map[string]bool) string {
+	if m := setNumberRe.FindStringSubmatch(tail); m != nil && codes[m[1]] {
+		return strings.ToLower(tail)
+	}
+	deck := strings.TrimSuffix(tail, " Deck")
+	name := deck
+	if m := deckPlaceRe.FindStringSubmatch(tail); m != nil {
+		name = m[1]
+	}
+	if name == tail || !pokemon[mtgmatcherNormalize(name)] {
+		return ""
+	}
+	return strings.ToLower(deck)
+}
+
 // bracketInnerRe matches a qualifier that closes with a bracketed one of
 // its own, which is how the catalog writes two labels in one parenthesis:
 // "Vivillon (High Plains [Orange])" is the pattern and the colour, and

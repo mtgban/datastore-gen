@@ -15,6 +15,8 @@ type published struct {
 	pokemon map[string]bool
 	// setNames are the sets, under every spelling a label writes one in.
 	setNames map[string]bool
+	// codes are the abbreviations the catalog gives the sets.
+	codes map[string]bool
 	// tails are the labels the catalog writes on their own, and the ones an
 	// over-long label leaves behind once its set or Pokemon comes off. A
 	// shorter label splits only into one of these, so "Team Up Stamped"
@@ -179,10 +181,16 @@ func promoTypesOf(s *single, p published, onShelf bool, own map[string]bool, fin
 		// Academy names its decks after Pokemon and numbers the cards
 		// within each - "Armarouge ex (Armarouge 60)" is card 60 of the
 		// Armarouge deck, and the card's own number is 105.
-		if m := deckPlaceRe.FindStringSubmatch(q.text); m != nil && pokemon[mtgmatcherNormalize(m[1])] {
-			left = append(left, lowered)
+		deck := ""
+		if q.tail {
+			deck = tailMark(q.text, pokemon, p.codes)
+		} else if m := deckPlaceRe.FindStringSubmatch(q.text); m != nil && pokemon[mtgmatcherNormalize(m[1])] {
+			deck = lowered
+		}
+		if deck != "" {
+			left = append(left, deck)
 			if found == "" {
-				found = lowered
+				found = deck
 			}
 			continue
 		}
