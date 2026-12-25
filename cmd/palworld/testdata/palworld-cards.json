@@ -1,4 +1,8 @@
 [
  {"slug":"bp01-020-pump-action-shotgun","card_number":"BP01-020","name":"Pump-Action Shotgun","set_code":"BP01","rarity":"R","card_type":"Gear","color":["Red"]},
- {"slug":"bp01-soul","card_number":"SOUL-002","name":"Soul","set_code":"BP01","rarity":"SSS","card_type":"Soul","color":[]}
+ {"slug":"bp01-soul","card_number":"SOUL-002","name":"Soul","set_code":"BP01","rarity":"SSS","card_type":"Soul","color":[]},
+ {"slug":"bp02-047-osr","card_number":"BP02-047-OSR","name":"Lyleen – Lily's Empress","set_code":"BP02","rarity":"OSR","card_type":"Pal","color":["Green"]},
+ {"slug":"bp02-071-osr","card_number":"BP02-071-OSR","name":"Necromus – Sworn to the Shadow","set_code":"BP02","rarity":"OSR","card_type":"Pal","color":["Purple"]},
+ {"slug":"bp02-089","card_number":"BP02-089","name":"Bear Trap (Small)","set_code":"BP02","rarity":"C","card_type":"Structure","color":["Purple"]},
+ {"slug":"soul-014","card_number":"SOUL-014","name":"Soul","set_code":"PROMO","rarity":"PR","card_type":"Soul","color":[]}
 ]
