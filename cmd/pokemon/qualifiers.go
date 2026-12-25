@@ -54,7 +54,9 @@ func foldQualKey(qual string) string {
 		}
 		key.WriteString(mtgmatcherNormalize(field))
 	}
-	out := foldPunctuationOnly(key.String())
+	out := key.String()
+	// A label of punctuation alone still tells itself apart: Unseen Forces
+	// has two Unown, "!" and "?".
 	if out == "" {
 		out = strings.ToLower(strings.TrimSpace(qual))
 	}
@@ -72,14 +74,6 @@ func qualNameKey(base, qual string) string {
 		folded = strings.ToLower(strings.TrimSpace(qual))
 	}
 	return mtgmatcherNormalize(base) + "|" + folded
-}
-
-// foldPunctuationOnly keeps a qualifier that is nothing but punctuation
-// telling itself apart. Unseen Forces names two Unown "!" and "?", and a
-// key that drops every non-alphanumeric makes those the same qualifier and
-// spells both of them "?".
-func foldPunctuationOnly(qual string) string {
-	return mtgmatcherNormalize(qual)
 }
 
 // dexNameQuals collects the parentheticals tcgdex prints as part of a card's
