@@ -887,9 +887,9 @@ func readDocument(data []byte) (out validate.Document, sets, cards, sealed, iden
 		// A set id is the gallery's own code and every printing names its
 		// set by it, so two sets wearing one id are one set to the loader:
 		// whichever it indexes last answers for both, and the other's name
-		// and release date are gone. The gallery cannot be asked to rename
-		// a set, so a collision - two catalog groups sharing an
-		// abbreviation - stops the publish rather than being repaired here.
+		// and release date are gone. The groups' codes are apart already
+		// (emit.SetCodes), so a repeat is the gallery's own table or a bug
+		// here, and stops the publish.
 		for _, set := range blade.Sets.Items {
 			// The date is not demanded: a gallery set the catalog has no
 			// group for yet - Riot lists a set the morning before
@@ -1202,6 +1202,11 @@ func main() {
 	for _, group := range groups {
 		code := codes[group.GroupID]
 		byNumber := galleryByNumber[code]
+		// The gallery lists a set before it shows any card of it.
+		listed := setByID[code]
+		if listed != nil {
+			listed["releaseDate"] = group.ReleaseDate()
+		}
 		products := productsByGroup[group.GroupID]
 		if abbreviation := emit.SetCodeOf(group.Abbreviation); code != abbreviation && galleryByNumber[abbreviation] != nil {
 			log.Printf("%s: abbreviation %s is a gallery set another group claimed; its printings are minted under %s, not stamped",
@@ -1212,9 +1217,6 @@ func main() {
 		// TCGplayer product id resolving to them, keyed by collector
 		// number, and adopt the products it does not carry.
 		if byNumber != nil {
-			if item := setByID[code]; item != nil {
-				item["releaseDate"] = group.ReleaseDate()
-			}
 			// One gallery row holds one product id, so a second product
 			// landing on a number already stamped is adopted rather than
 			// overwriting the first and losing itself.
@@ -1292,9 +1294,10 @@ func main() {
 			continue
 		}
 
-		// A group the gallery has no set for: the promotional ones, and a
-		// set sold before the gallery published it. Its printings are the
-		// catalog's alone, so they are minted here and the set with them.
+		// A group the gallery has no card of: the promotional ones, and a
+		// set sold before the gallery published its cards. Its printings are
+		// the catalog's alone, so they are minted here, and the set with them
+		// unless the gallery lists it.
 		var added int
 		for _, product := range products {
 			if !cardProducts[product.ProductID] {
@@ -1358,10 +1361,14 @@ func main() {
 		// the highest of those is another set's size, not this one's. The
 		// gallery states a size for the sets it publishes and this build
 		// invents none for the rest.
-		set := map[string]any{
-			"id":          code,
-			"name":        group.Name,
-			"releaseDate": group.ReleaseDate(),
+		set, whose := listed, "the set the gallery lists empty"
+		if set == nil {
+			set, whose = map[string]any{
+				"id":          code,
+				"name":        group.Name,
+				"releaseDate": group.ReleaseDate(),
+			}, "a set of their own"
+			setItems = append(setItems, set)
 		}
 		// The promo type gates how a printing matches, so only the groups
 		// that hold promotional printings carry it: a set the gallery has
@@ -1369,9 +1376,7 @@ func main() {
 		if isPromoGroup(group, products) {
 			set["type"] = "promo"
 		}
-		setItems = append(setItems, set)
-		log.Printf("%s (%s): %d printings minted with a set of their own",
-			group.Name, code, added)
+		log.Printf("%s (%s): %d printings minted with %s", group.Name, code, added, whose)
 	}
 
 	log.Printf("domains: %d from a gallery printing of the same name, %d from the catalog, %d from neither: %s",
