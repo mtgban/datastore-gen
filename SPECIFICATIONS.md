@@ -444,8 +444,9 @@ with none, a store id from `identifiers`); a set holding no card and no sealed
 product, which every builder drops and logs before encoding, so meeting one is
 a build's own bug; a build whose every priced printing has no image, which is a
 broken image link (one printing without is logged, not refused). Per game on
-top: a Yu-Gi-Oh card with no product id that is not a European first print
-(`konamiId` set, number shaped `<PREFIX>-E###`), a Flesh and Blood minted entry
+top: a Yu-Gi-Oh card with no product id that is neither a European first print
+(`konamiId` set, number shaped `<PREFIX>-E###`) nor linked by a
+`cardmarketId`, a Flesh and Blood minted entry
 wearing a priced entry's `fabId` or its set, number and name (both builders
 drop and log such an entry before encoding, so the re-read refusing one is a
 backstop), a Riftbound gallery with no card blade or two sets under one id, a
@@ -505,7 +506,7 @@ alone and counted in one line; leading zeros are kept. A file it reads logs
 | gundam | 86 | yzRobo `gcg-api` `data/cards.json` | `-gcg-cards` | the witness for names; mints the EX Base, EX Resource and Resource tokens; no image or text taken (licence unclear) |
 | lorcana | 71 | LorcanaJSON `allCards.json`, the Cardmarket catalog | `-lorcana` (required), `-cardmarket-catalog` (required) | is the datastore; catalog adds product ids and the finishes sold; the Cardmarket catalog names the product of each foil TCGplayer sells apart |
 | onepiece | 68 | punk-records `cards_by_id.json`, `packs.json`, the Cardmarket catalog | `-punk-cards`, `-punk-packs`, `-cardmarket-catalog` (required) | the witness for names; `bandaiId` where the pack agrees with the group; 113 printings hand-carried (54 pre-errata, four OP-RP, 54 PRB-01 reprints, one Learn Together deck card), 61 from CardTrader blueprints and the 52 PRB-01 reprints CardTrader has none for from their Cardmarket product; three products the catalog files under another card's number renumbered by product id, and the ones Cardmarket's pre-errata shelf sells beyond them minted from their product, read off the printing their number names |
-| palworld | 91 | palworldtcg.gg `api/v1/cards` | `-palworld-cards` | numbers the one numberless product; English (`EBP01-001`) and Japanese (`BP01-001`) numbering reconciled to the printed form |
+| palworld | 91 | palworldtcg.gg `api/v1/cards` | `-palworld-cards` | numbers a product the catalog leaves numberless where the list names one card of its set, name and rarity (2 of 17); mints the cards TCGplayer lists no single of; English (`EBP01-001`) and Japanese (`BP01-001`) numbering reconciled to the printed form |
 | pokemon | 3 | tcgdex GraphQL, pokemontcg.io sets, the Cardmarket catalog, Card Trader's blueprints | `-tcgdex-sets`, `-tcgdex-cards`, `-pokemontcg-sets`, `-cardmarket-catalog` (required), `-cardtrader-images` | `tcgdexId`, symbols, set dates; Card Trader's picture of a product TCGplayer has none of, joined by product id; mints tcgdex cards and sets the catalog lacks and the Cardmarket-only stamped promos (SEA, Professor Program) from the printing their number names |
 | riftbound | 89 | the official card gallery (Next.js data URL resolved from the page) | `-gallery` | is the datastore; catalog decides finishes and adds the products the gallery lacks |
 | yugioh | 2 | YGOPRODeck `cardsets.php`, `cardinfo.php` | `-ygoprodeck-sets`, `-ygoprodeck-cards` | release dates, passcodes (`konamiId`), the witness for names; mints the European first-print run of a set the catalog sells only the North American run of; no image (hotlinking forbidden) |
@@ -546,10 +547,12 @@ Per-game notes an agent needs:
   one is the mark, tested against the card names in the catalog with the
   epithet fold (`Rocks D. Xebec` is `Rocks.D.Xebec`); labels are cut at the
   pack seam (`Store Championship` + `Participation Pack`).
-- **palworld**: one product per number; every published number wears the
-  English prefix.
-- **pokemon**: the biggest builder; names told apart per (group, number)
-  bucket with a witness-free election; the promo shelves (`shelfNames`)
+- **palworld**: each rarity of a card has a number of its own, and two
+  products share one only where the set was printed twice (162 numbers of
+  BP01, the second labelled `2nd Edition`); every published number wears
+  the English prefix.
+- **pokemon**: the biggest builder; a qualifier is part of the name where
+  tcgdex's own name for the card carries it; the promo shelves (`shelfNames`)
   read a set name as provenance; `variantOnlyQuals` is the hand list of
   marks; 22-character tokens split at a set or Pokemon head when the tail
   is a label the catalog writes on its own; a printing wearing a Play!
@@ -699,8 +702,9 @@ and Dependabot pull requests, which get no secrets. Same file as
 go-mtgban's. Secrets: `HOSTILE_REVIEW_WEBHOOK_URL`,
 `HOSTILE_REVIEW_WEBHOOK_KEY`.
 
-**`publish.yml`** (`37 12 * * *` UTC, and `workflow_dispatch` with `game`
-and `rebaseline`): one job compiles every builder and the vocabulary check
+**`publish.yml`** (`workflow_dispatch` with `game` and `rebaseline`, which
+the nightly catalog dump sets off once it is up; no cron of its own):
+one job compiles every builder and the vocabulary check
 (`go test -c ./internal/vocabulary`) for the run; then per game, the games
 running side by side,
 
@@ -732,7 +736,8 @@ running side by side,
    reload, signed with `BAN_SECRET`, for the games in `RELOAD_GAMES`.
 
 Secrets: `B2_APPLICATION_KEY_ID_DATASTORE`, `B2_APPLICATION_KEY_DATASTORE`,
-`BAN_SECRET`; variables: `DATASTORE_LORCANA`, `RELOAD_GAMES`.
+`BAN_SECRET`, and `CARDTRADER_TOKEN_BEARER` for Pokemon's pictures, optional;
+variables: `DATASTORE_LORCANA`, `RELOAD_GAMES`.
 
 **`tag-output-changes.yml`** (push to master, or a dispatched range): for
 every commit, builds each touched game at the commit and at its parent on
