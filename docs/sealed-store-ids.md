@@ -139,9 +139,9 @@ A product set aside costs nothing else: the rest of the game publishes.
 **No file in the bucket.** The publish lists the game's bucket prefix
 first; when the object is not there it logs
 `<game>: no sealed-ids in the bucket; building without it` and builds with
-no `-sealed-ids`. The datastore carries no `identifiers` and no list-only
-products, exactly as before the flag existed. Should a file published
-yesterday be gone today, that night's datastore drops its ids. The
+no `-sealed-ids`. A sealed entry then carries its `tcgplayerProductId`
+alone, and no list-only product is published. Should a file published
+yesterday be gone today, that night's datastore drops its store ids. The
 baseline guard does not count list-only products (`baseline.CountSealed`),
 so a night without the file never reads as a loss and never stops a game.
 

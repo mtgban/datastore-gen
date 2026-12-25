@@ -7,8 +7,9 @@ b2://mtgban-datastore/<game>/<game>.json.xz for go-mtgban and the website to
 consume.
 
 The builders are standalone on purpose: no dependency on go-mtgban, no
-external modules beyond the catalog reader, types duplicated rather than
-imported, so a datastore change never drags a library upgrade behind it.
+external modules beyond the catalog reader (go-tcgplayer) and the Cardmarket
+reader (go-cardmarket), types duplicated rather than imported, so a
+datastore change never drags a library upgrade behind it.
 What they do share lives under internal/ - the baseline guard every one of
 them runs before writing - which is inside this module and drags nothing.
 
@@ -70,11 +71,12 @@ identity.
 community mirror of the publisher's card list - yzRobo/gcg-api for Gundam,
 palworldtcg.gg's public API for Palworld - and take from it only what the
 catalog cannot supply: the cards the game prints and TCGplayer sells no
-single of. Those are minted, naming no product because none exists, and
-they come to eight entries, all for Gundam and all resource and token cards
-handed out with decks. Palworld mints none: its one product the catalog
-files with no collector number takes the number the list gives the card,
-rather than being minted a second time beside itself. No upstream image or
+single of. Those are minted, naming no product because none exists: for
+Gundam the resource and token cards handed out with decks, for Palworld the
+promos and the cards of a coming set the list has first. A Palworld product
+the catalog files with no collector number takes the number the list gives
+the card, where the list names one, rather than being minted a second time
+beside itself. No upstream image or
 rules text is stored: gcg-api publishes under no clear licence, so what is
 taken is the fact that a card exists and the identity it exists under.
 
@@ -111,6 +113,7 @@ catalog (each build logs its own):
 | pokemon | 283 entries over 893 tcgdex cards, and 75 Cardmarket-only stamped promos; on the 2026-11-26 catalog also 56 Japanese products TCGplayer deleted | 18; on 2026-11-26 also 1 for an emptied group |
 | onepiece | 113 printings hand-carried (54 pre-errata, 59 reissues and reprints), 40 minted from Cardmarket's pre-errata shelf | 0 |
 | gundam | 9 printings TCGplayer sells no single of, and 8 hand-carried promotional reprints | 0 |
+| palworld | 24 cards TCGplayer lists no single of, on the 2026-12-24 catalog | 0 |
 | yugioh | 1,341 entries over 691 European first prints, 688 joined to their North American sibling | 0 |
 
 One Piece mints from neither source: the catalog carries every number
@@ -302,7 +305,9 @@ application key allowed to write that bucket and to list its files as
 well as read them (the sealed ids are looked for in a listing, so without
 `listFiles` every game's publish fails at the fetch; the tagging and
 measure workflows use the same key), and `BAN_SECRET`, which
-signs the request asking `<game>.mtgban.com` to reload what it uploaded. It
+signs the request asking `<game>.mtgban.com` to reload what it uploaded.
+`CARDTRADER_TOKEN_BEARER` is optional: Pokemon's build asks Card Trader for
+pictures with it, and without it uses the last ones a publish kept. It
 reads the repository variables `DATASTORE_LORCANA`, for the LorcanaJSON
 location, and `RELOAD_GAMES`, the games whose site is told to reload.
 
