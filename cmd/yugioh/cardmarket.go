@@ -51,7 +51,7 @@ var cardmarketPrints = handtable.New("cardmarketPrints", map[int]cardmarketPrint
 })
 
 // mintCardmarketPrints mints each of cardmarketPrints with its product's id as
-// its only price, taking the name, set, finish and kind of card from the
+// its only price, taking the name, set, finish, kind of card and passcode from the
 // card's row at the number, or from YGOPRODeck where there is none. A row
 // stands down where a product already sells the printing.
 func mintCardmarketPrints(cards []*emit.Card, ygoCards []ygoCard) []*emit.Card {
@@ -100,6 +100,7 @@ func mintCardmarketPrints(cards []*emit.Card, ygoCards []ygoCard) []*emit.Card {
 			entry.Name, entry.SetCode, entry.Finish = from.Name, from.SetCode, from.Finish
 			entry.Rarity = cmp.Or(row.rarity, from.Rarity)
 			entry.Type, entry.Attribute = from.Type, from.Attribute
+			entry.ExternalLinks.KonamiID = from.ExternalLinks.KonamiID
 		} else {
 			setCode, _, _ := strings.Cut(row.number, "-")
 			set, held := bySet[setCode]
@@ -110,6 +111,7 @@ func mintCardmarketPrints(cards []*emit.Card, ygoCards []ygoCard) []*emit.Card {
 			}
 			entry.Name, entry.SetCode, entry.Finish = row.name, setCode, set.Finish
 			entry.Type, entry.Attribute = card.Type, card.Attribute
+			entry.ExternalLinks.KonamiID = card.ID
 		}
 		cardmarketPrints.Use(id)
 		entry.ID = fmt.Sprintf("%s_mkm%d%s", emit.IDStem(row.number), id, emit.FinishSuffix(entry.Finish))
