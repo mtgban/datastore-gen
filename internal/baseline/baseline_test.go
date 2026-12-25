@@ -57,34 +57,76 @@ func TestRegressionReadsAFloorBesideTheTolerance(t *testing.T) {
 	}
 }
 
+// TestRegressionReadsAFloorForSetsTogether pins that one delisted product
+// emptying a set of one card is logged, not refused - Yu-Gi-Oh's DL4 holds
+// Machine King alone - and that the floor is read across every set that
+// emptied or halved, so small losses adding up are refused.
+func TestRegressionReadsAFloorForSetsTogether(t *testing.T) {
+	for _, test := range []struct {
+		desc     string
+		was, now map[string]int
+		refused  string
+	}{
+		{"one set of one card emptied", map[string]int{"DL4": 1}, nil, ""},
+		{"one set of ten emptied", map[string]int{"A": 10}, nil, ""},
+		{"one set of eleven emptied", map[string]int{"A": 11}, nil, "1 sets hold no card any more: A"},
+		{"one set halved by ten", map[string]int{"A": 16}, map[string]int{"A": 6}, ""},
+		{"one set halved by eleven", map[string]int{"A": 16}, map[string]int{"A": 5}, "1 sets lost more than half of what they held: A 16->5"},
+		{"three small sets emptied", map[string]int{"A": 1, "B": 1, "C": 1}, nil, ""},
+		{"four small sets emptied", map[string]int{"A": 1, "B": 1, "C": 1, "D": 1}, nil, "4 sets hold no card any more: A B C D"},
+		{"two sets losing eleven between them", map[string]int{"A": 6, "B": 9}, map[string]int{"B": 4},
+			"1 sets hold no card any more: A; 1 sets lost more than half of what they held: B 9->4"},
+	} {
+		previous, current := counts(60000, 0, map[string]int{"BIG": 50000}), counts(60000, 0, map[string]int{"BIG": 50000})
+		for code, held := range test.was {
+			previous.BySet[code] = held
+		}
+		for code, held := range test.now {
+			current.BySet[code] = held
+		}
+		got := ""
+		if err := Regression(previous, current, 0.01); err != nil {
+			got = err.Error()
+		}
+		if got != test.refused {
+			t.Errorf("%s: %q, want %q", test.desc, got, test.refused)
+		}
+	}
+}
+
 // TestRegressionTellsAMoveFromALoss pins that a set whose cards the build
 // still carries under another set is logged, not refused - TCGplayer
 // renaming a set, a builder filing a promo by its catalog group (Lorcana's
 // D23 on 2026-09-25) - while a set whose cards are gone is refused as ever.
 func TestRegressionTellsAMoveFromALoss(t *testing.T) {
-	where := func(pairs ...string) map[string]string {
+	// 5000 cards stay where they are, and the first held of another 24 are
+	// filed under code.
+	where := func(code string, held int) map[string]string {
 		out := map[string]string{}
-		for i := 0; i < len(pairs); i += 2 {
-			out[pairs[i]] = pairs[i+1]
+		for product := range 5000 {
+			out[Identity("", 1000+product, "")] = "11"
+		}
+		for product := range held {
+			out[Identity("", 1+product, "")] = code
 		}
 		return out
 	}
-	previous := Counts{Cards: 4, BySet: map[string]int{"11": 2, "D23": 2},
-		Where: where("tcg:1:", "11", "tcg:2:", "11", "tcg:3:", "D23", "tcg:4:", "D23")}
-	moved := Counts{Cards: 4, BySet: map[string]int{"11": 4},
-		Where: where("tcg:1:", "11", "tcg:2:", "11", "tcg:3:", "11", "tcg:4:", "11")}
-	if err := Regression(previous, moved, 0.01); err != nil {
+	filed := func(where map[string]string) Counts {
+		out := Counts{Cards: len(where), BySet: map[string]int{}, Where: where}
+		for _, code := range where {
+			out.BySet[code]++
+		}
+		return out
+	}
+	previous := filed(where("D23", 24))
+	if err := Regression(previous, filed(where("11", 24)), 0.01); err != nil {
 		t.Errorf("a set moved whole: refused: %v", err)
 	}
-	gone := Counts{Cards: 4, BySet: map[string]int{"11": 2, "X": 2},
-		Where: where("tcg:1:", "11", "tcg:2:", "11", "tcg:5:", "X", "tcg:6:", "X")}
-	if err := Regression(previous, gone, 0.01); err == nil || !strings.Contains(err.Error(), "hold no card any more: D23") {
-		t.Errorf("a set lost whole: %v, want a refusal naming D23", err)
-	}
-	halved := Counts{Cards: 4, BySet: map[string]int{"11": 3, "X": 1},
-		Where: where("tcg:1:", "11", "tcg:2:", "11", "tcg:3:", "11", "tcg:5:", "X")}
-	if err := Regression(previous, halved, 0.01); err != nil {
+	if err := Regression(previous, filed(where("11", 12)), 0.01); err != nil {
 		t.Errorf("half a set moved, half lost: refused: %v", err)
+	}
+	if err := Regression(previous, filed(where("11", 0)), 0.01); err == nil || !strings.Contains(err.Error(), "hold no card any more: D23") {
+		t.Errorf("a set lost whole: %v, want a refusal naming D23", err)
 	}
 }
 
@@ -159,10 +201,10 @@ func TestGuardOnlyMovesTheBaselineForward(t *testing.T) {
 func TestGuardRefusesWithTheCheckNamed(t *testing.T) {
 	dir := t.TempDir()
 	baseline := filepath.Join(dir, "previous.json")
-	if err := os.WriteFile(baseline, envelope(`{"cards":[{"setCode":"A"},{"setCode":"B"}],"sealed":[]}`), 0o600); err != nil {
+	if err := os.WriteFile(baseline, envelope(`{"cards":[{"setCode":"A"},{"setCode":"B"},{"setCode":"C"},{"setCode":"D"},{"setCode":"E"}],"sealed":[]}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	err := Guard(envelope(`{"cards":[{"setCode":"A"},{"setCode":"A"}],"sealed":[]}`), Count, Options{Against: baseline, Tolerance: 0.01})
+	err := Guard(envelope(`{"cards":[{"setCode":"A"},{"setCode":"A"},{"setCode":"A"},{"setCode":"A"},{"setCode":"A"}],"sealed":[]}`), Count, Options{Against: baseline, Tolerance: 0.01})
 	if err == nil || !strings.HasPrefix(err.Error(), "against: refusing to publish:") {
 		t.Errorf("Guard = %v, want a refusal prefixed with the check", err)
 	}

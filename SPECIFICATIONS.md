@@ -459,8 +459,10 @@ behind upstream.
 
 Then the **baseline guard** (`internal/baseline.Guard`): against the
 previous baseline, refuse a card or sealed total that fell by more than
-`-against-tolerance` (1%) and more than `MinLoss` (10) entries, a set that
-holds no card any more, or a set that lost more than half, counting as held
+`-against-tolerance` (1%) and more than `MinLoss` (10) entries, or sets that
+hold no card any more or lost more than half, once they lost more than
+`MinLoss` entries between them or are more than `MinSets` (3); fewer are
+logged, since one delisted product empties a set of one card. A set counts as held
 the cards a set had that the build still carries under another set (by
 `Identity`: product and finish, or the id where nothing sells it); log
 every other per-set drop and every move. The sealed total leaves out the
@@ -653,7 +655,7 @@ entry asked for; `IDs.Listed()` and `IDs.Dropped()` what the file held and
 what was dropped, for the log. A nil `IDs`, which is what a build without
 the file holds, answers nothing.
 
-**`internal/baseline`** — `Counts`, `Count`, `Identity`, `MinLoss`, `Reader`, `Regression`,
+**`internal/baseline`** — `Counts`, `Count`, `Identity`, `MinLoss`, `MinSets`, `Reader`, `Regression`,
 `Options{Against, Tolerance, FitPath, Unit}`, `Guard`, and `CountSealed` over
 `SealedEntry`, which leaves out the sealed entries only the sealed ids list
 (§4), and `TCGplayerID`, which reads `identifiers.tcgplayerProductId` and

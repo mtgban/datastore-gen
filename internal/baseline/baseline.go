@@ -15,6 +15,7 @@ package baseline
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -130,6 +131,12 @@ type Reader func(data []byte) (Counts, error)
 // every product the catalog sells was carried.
 const MinLoss = 10
 
+// MinSets is the most sets that may empty or halve while they lose MinLoss
+// entries or fewer between them. One delisted product empties a set of one
+// card, which 51 of Yu-Gi-Oh's 667 sets are; four sets going at once is a
+// rule losing sets, however small they are.
+const MinSets = 3
+
 // Regression compares this build against the one it is about to replace.
 //
 // Only shrinkage is suspicious - these datastores grow every week - and
@@ -138,7 +145,9 @@ const MinLoss = 10
 // more, and a set that lost more than half of what it held. The last two
 // are what a whole-file count cannot see: one set folding onto another
 // moves the total by a fraction of a percent while emptying a set
-// completely. A set's cards still in the build under another set are not
+// completely. They are judged together: the sets that emptied or halved are
+// logged while they lost MinLoss entries or fewer between them and are no
+// more than MinSets, and all of them are refused past either. A set's cards still in the build under another set are not
 // lost - TCGplayer renames a set, a builder files a card by its catalog
 // group - so where both sides say where each card is, a set is judged by
 // what it held that the build no longer carries anywhere, and the move is
@@ -162,6 +171,7 @@ func Regression(previous, current Counts, tolerance float64) error {
 	}
 	kept := keptBySet(previous, current)
 	var vanished, collapsed, shrank, moved []string
+	var gone int // entries lost by the vanished and collapsed sets together
 	for code, was := range previous.BySet {
 		now := current.BySet[code]
 		if held, known := kept[code]; known && held > now {
@@ -171,8 +181,10 @@ func Regression(previous, current Counts, tolerance float64) error {
 		switch {
 		case now == 0:
 			vanished = append(vanished, code)
+			gone += was
 		case now*2 < was:
 			collapsed = append(collapsed, fmt.Sprintf("%s %d->%d", code, was, now))
+			gone += was - now
 		case now < was:
 			shrank = append(shrank, fmt.Sprintf("%s %d->%d", code, was, now))
 		}
@@ -187,13 +199,20 @@ func Regression(previous, current Counts, tolerance float64) error {
 	for _, s := range shrank {
 		log.Printf("against: set %s", s)
 	}
+	var lines []string
 	if len(vanished) > 0 {
-		return fmt.Errorf("%d sets hold no card any more: %s",
-			len(vanished), strings.Join(vanished, " "))
+		lines = append(lines, fmt.Sprintf("%d sets hold no card any more: %s",
+			len(vanished), strings.Join(vanished, " ")))
 	}
 	if len(collapsed) > 0 {
-		return fmt.Errorf("%d sets lost more than half of what they held: %s",
-			len(collapsed), strings.Join(collapsed, " "))
+		lines = append(lines, fmt.Sprintf("%d sets lost more than half of what they held: %s",
+			len(collapsed), strings.Join(collapsed, ", ")))
+	}
+	if gone > MinLoss || len(vanished)+len(collapsed) > MinSets {
+		return errors.New(strings.Join(lines, "; "))
+	}
+	for _, line := range lines {
+		log.Printf("against: %s", line)
 	}
 	return nil
 }
