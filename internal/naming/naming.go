@@ -13,11 +13,20 @@ import (
 
 var parenRe = regexp.MustCompile(`\s*\(([^)]+)\)`)
 
+// digitsRe is the count a collector number ends in, before any letters.
+var digitsRe = regexp.MustCompile(`\d+[A-Za-z]*$`)
+
 // Split splits a product name into the base name and its parentheticals,
-// dropping the collector number worn as decoration.
+// dropping the collector number worn as decoration. A decoration of the
+// number's own run is one whatever it counts: "Soul - ESOUL-015 (...)" is
+// filed at ESOUL-014.
 func Split(name, number string) (base string, qualifiers []string) {
 	if number != "" {
 		name = strings.ReplaceAll(name, " - "+number, "")
+	}
+	if run := digitsRe.ReplaceAllString(number, ""); strings.HasSuffix(run, "-") {
+		worn := regexp.MustCompile(` - ` + regexp.QuoteMeta(run) + `\d+[A-Za-z]*(\s|$)`)
+		name = worn.ReplaceAllString(name, "$1")
 	}
 	name = parenRe.ReplaceAllStringFunc(name, func(m string) string {
 		q := strings.TrimSpace(strings.Trim(strings.TrimSpace(m), "()"))
