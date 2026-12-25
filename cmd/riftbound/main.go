@@ -465,12 +465,13 @@ func canonicalNumber(number string) string {
 // stays whole.
 // adoptedCard builds a gallery card entry for a printing only the catalog
 // knows about, so a set carries every printing sold under its name rather
-// than only those the gallery published. It goes by name, the gallery's for
-// the card where there is one, and otherwise by the catalog's.
-func adoptedCard(group tcgplayer.Group, setCode string, product tcgplayer.Product, number string, printings []string, name string) map[string]any {
-	base, qualifiers := splitQualifiers(product.Name)
-	if name == "" {
-		name = base
+// than only those the gallery published. It goes by the name, the subtitle
+// and the tags of named, the gallery's own row of the card where there is
+// one, and otherwise by the catalog's name.
+func adoptedCard(group tcgplayer.Group, setCode string, product tcgplayer.Product, number string, printings []string, named map[string]any) map[string]any {
+	name, qualifiers := splitQualifiers(product.Name)
+	if given, _ := named["name"].(string); given != "" {
+		name = given
 	}
 	qualifiers = unnamedQualifiers(qualifiers, name)
 	kept := keptQualifiers(qualifiers, number)
@@ -496,6 +497,11 @@ func adoptedCard(group tcgplayer.Group, setCode string, product tcgplayer.Produc
 		"cardImage": map[string]any{
 			"url": emit.ImageURL(product.ImageURL),
 		},
+	}
+	for _, field := range []string{"subtitle", "tags"} {
+		if value, found := named[field]; found {
+			item[field] = value
+		}
 	}
 	withPublicCode(item, setCode, product)
 	if len(promoTypes) > 0 {
@@ -1240,8 +1246,8 @@ func main() {
 			// What the gallery calls each card it published a printing of,
 			// for the printings of it only the catalog sells: Riot calls the
 			// card "Aphelios" where the catalog's Heartsteel Signature says
-			// "Aphelios, Exalted".
-			galleryNames := map[string]string{}
+			// "Aphelios, Exalted", and prints "Exalted" as its subtitle.
+			galleryCards := map[string]map[string]any{}
 			var pending []tcgplayer.Product
 			var stamped, adopted int
 			for _, product := range products {
@@ -1267,13 +1273,12 @@ func main() {
 				}
 				stampedBy[key] = product.ProductID
 				item["tcgplayerProductId"] = product.ProductID
-				named, _ := item["name"].(string)
 				card := sameCard(product)
-				if prior, seen := galleryNames[card]; !seen {
-					galleryNames[card] = named
-				} else if prior != named {
+				if prior, seen := galleryCards[card]; !seen {
+					galleryCards[card] = item
+				} else if prior["name"] != item["name"] {
 					// Two names for one card: the catalog's stands
-					galleryNames[card] = ""
+					galleryCards[card] = nil
 				}
 				// The qualifiers the catalog writes on the product, which
 				// the gallery row has none of: Riot publishes a card under
@@ -1300,7 +1305,7 @@ func main() {
 			}
 			for _, product := range pending {
 				number := numberFor(product)
-				card := adoptedCard(group, code, product, number, finishes[product.ProductID], galleryNames[sameCard(product)])
+				card := adoptedCard(group, code, product, number, finishes[product.ProductID], galleryCards[sameCard(product)])
 				cardDomains.stamp(card, product)
 				cardItems = append(cardItems, card)
 				adopted++
