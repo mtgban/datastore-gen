@@ -53,6 +53,7 @@ func Run(t *testing.T, game string, upstreams ...string) {
 	if err != nil {
 		t.Skip("no go command to build the builder with")
 	}
+	trackSource(t)
 	if out, err := exec.Command(gobin, "build", "-o", binary, ".").CombinedOutput(); err != nil {
 		t.Fatalf("go build: %v\n%s", err, out)
 	}
@@ -64,6 +65,18 @@ func Run(t *testing.T, game string, upstreams ...string) {
 	}
 	checkGolden(t, first)
 	checkRefusals(t, dir, binary, game, upstreams)
+}
+
+// trackSource lists the directories the builder's source is in. go test
+// reruns a cached test when a file it opened moved or its own binary did,
+// and an edit to main, which no test calls, moves neither.
+func trackSource(t *testing.T) {
+	t.Helper()
+	for _, root := range []string{".", "../../internal"} {
+		if err := filepath.WalkDir(root, func(_ string, _ fs.DirEntry, err error) error { return err }); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 // cardType is the product type every game's catalog files its singles under.
