@@ -11,12 +11,11 @@
 // alone, never from which sibling printings exist, so an id cannot churn
 // when TCGplayer later adds a printing to a product.
 //
-// The name qualifiers — trailing parentheticals and brackets both — are told
-// apart per (group, number) bucket, the One Piece election: a qualifier every
-// product of the bucket carries is part of the card's name (the Unown
-// letters), one that merely restates the collector number or the product's
-// own Rarity is dropped, and whatever remains is the variant label the
-// matcher narrows on. A drop is taken back when it would collapse two
+// The name qualifiers — trailing parentheticals and brackets both — are read
+// against tcgdex: one it prints as part of the card's name stays in the name
+// (the Unown letters), one that merely restates the collector number or the
+// product's own Rarity is dropped, and whatever remains is the variant label
+// the matcher narrows on. A drop is taken back when it would collapse two
 // products of a bucket into the same (name, variant, rarity) — the "(Holo)"
 // versus "(Non-Holo)" pairs must stay distinguishable. The collector number
 // many names wear as a dash suffix is stripped only when it restates the
@@ -360,15 +359,16 @@ func main() {
 	split.RequireCards()
 
 	// Buckets by collector number within the group, which the collision
-	// guard below reads. The name-versus-variant call is not made here any
-	// more: it is made per card against tcgdex, which knows what a card is
-	// named without having to infer it from what TCGplayer happens to sell.
+	// guard below reads. The name-versus-variant call is made per card
+	// against tcgdex, which knows what a card is named without inferring it
+	// from what TCGplayer happens to sell.
 	byNumber := map[string][]*single{}
 	for i := range singles {
 		if singles[i].number == "" {
 			continue
 		}
-		byNumber[electionKey(&singles[i])] = append(byNumber[electionKey(&singles[i])], &singles[i])
+		key := bucketKey(&singles[i])
+		byNumber[key] = append(byNumber[key], &singles[i])
 	}
 
 	// The name is the bare name. Every qualifier the catalog hangs off it
@@ -517,7 +517,7 @@ func main() {
 		}
 	}
 	folded := map[string]string{}
-	for key, seen := range spellings {
+	for _, seen := range spellings {
 		if len(seen) < 2 {
 			continue
 		}
@@ -552,7 +552,6 @@ func main() {
 					text, winner, seen[text], seen[winner])
 			}
 		}
-		_ = key
 	}
 	if len(folded) > 0 {
 		var refolded int
@@ -619,7 +618,7 @@ func main() {
 		log.Printf("promo types: %d labels split into the year and what it dates", yearSplit)
 	}
 
-	// The collision guard: a pre-election drop must not leave two products
+	// The collision guard: a dropped qualifier must not leave two products
 	// of a bucket with the same (name, variant, rarity), so a colliding
 	// product takes its dropped qualifiers back as variant. The keys are
 	// re-derived until no restore fires, because a restore can restore the

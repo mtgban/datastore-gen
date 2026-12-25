@@ -56,7 +56,7 @@ var unnumberedRe = regexp.MustCompile(`(?i)\bunnumbered\b`)
 var bracketInnerRe = regexp.MustCompile(`^(\S.*?)\s*\[([^\[\]]+)\]$`)
 
 // decompose splits a product name into base name and qualifiers, strips the
-// dash-hung collector number, and applies the pre-election drops. The dash
+// dash-hung collector number, and drops what restates a field. The dash
 // number sits between the name and the trailing qualifiers, so the
 // qualifiers peel first and the tail check runs on what remains.
 func decompose(p tcgplayer.Product, num, year string) (single, int) {
@@ -219,8 +219,7 @@ func decompose(p tcgplayer.Product, num, year string) (single, int) {
 	return s, numberLed
 }
 
-// electionKey identifies the (group, number) bucket a name-versus-variant
-// call is made in.
-func electionKey(s *single) string {
+// bucketKey identifies the (group, number) bucket the collision guard reads.
+func bucketKey(s *single) string {
 	return fmt.Sprintf("%d|%s", s.product.GroupID, s.number)
 }
