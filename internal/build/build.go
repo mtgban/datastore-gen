@@ -591,6 +591,12 @@ func (b *Build) Encode(doc any) *bytes.Buffer {
 // handed one over, says whether it is fit to become the next one, and
 // writes it.
 func (b *Build) Write(buf *bytes.Buffer) {
+	if err := b.write(buf); err != nil {
+		log.Fatalln(err)
+	}
+}
+
+func (b *Build) write(buf *bytes.Buffer) error {
 	count := b.Count
 	if count == nil {
 		count = baseline.Count
@@ -598,24 +604,12 @@ func (b *Build) Write(buf *bytes.Buffer) {
 	if err := baseline.Guard(buf.Bytes(), count, baseline.Options{
 		Against: b.Against, Tolerance: b.Tolerance, FitPath: b.BaselineFit, Unit: b.Unit,
 	}); err != nil {
-		log.Fatalln(err)
+		return err
 	}
 
 	if b.Output == "" {
-		if _, err := os.Stdout.Write(buf.Bytes()); err != nil {
-			log.Fatalln(err)
-		}
-		return
+		_, err := os.Stdout.Write(buf.Bytes())
+		return err
 	}
-	f, err := os.Create(b.Output)
-	if err != nil {
-		log.Fatalln(err)
-	}
-	if _, err := f.Write(buf.Bytes()); err != nil {
-		log.Fatalln(err)
-	}
-	// A short write on a full disk can surface only here.
-	if err := f.Close(); err != nil {
-		log.Fatalln(err)
-	}
+	return emit.WriteFile(b.Output, buf.Bytes())
 }
