@@ -708,6 +708,10 @@ var promoSpellings = handtable.New("promoSpellings", map[string]string{
 // which of a set's decks a copy came in rather than what promoted it.
 var deckMark = regexp.MustCompile(`(?i)^([a-z][a-z.\-]*)\s+deck$`)
 
+// demoDeck is the one label of that shape that names no character: the deck
+// a store lends out, which is what its cards were handed out in.
+const demoDeck = "demo deck"
+
 // promoTypesOf folds a printing's labels to the spelling the matcher
 // declares tags in. Every label this build keeps is one: the treatments
 // ("Alternate Art", "Parallel", "Jolly Roger Foil"), the shelves a printing
@@ -756,7 +760,7 @@ func promoTypesOf(name string, quals []string, cardNames map[string]bool) (kept 
 			continue
 		}
 		// A deck is which copy this is, not what promoted it.
-		if deckMark.MatchString(label) {
+		if label != demoDeck && deckMark.MatchString(label) {
 			if mark == "" {
 				mark = label
 			}
