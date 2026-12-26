@@ -179,4 +179,6 @@ var rawNames = handtable.New("rawNames", map[int]string{
 	// The catalog loses the slash of the number: "Makuhita - 56109" for
 	// 56/109, one digit more than a dash number may have.
 	87125: "Makuhita - 56/109",
+	// The only jumbo card naming its shelf, "Mabosstiff ex - Jumbo Card".
+	543638: "Mabosstiff ex",
 })
