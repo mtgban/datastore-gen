@@ -52,6 +52,23 @@ var setAliases = handtable.New("setAliases", map[string]string{
 	"SM Base Set":                      "Sun & Moon",
 	"SV: Scarlet & Violet 151":         "151",
 	"Rumble":                           "Pokémon Rumble",
+
+	// The giveaways, which TCGplayer calls promos and tcgdex by their own name.
+	"Best of Promos": "Best of game",
+	"Kids WB Promos": "Poké Card Creator Pack",
+	"ME: 30th Celebration Classic Collection": "30th Classic Collection",
+	"McDonald's Promos 2011":                  "McDonald's Collection 2011",
+	"McDonald's Promos 2012":                  "McDonald's Collection 2012",
+	"McDonald's Promos 2014":                  "McDonald's Collection 2014",
+	"McDonald's Promos 2015":                  "McDonald's Collection 2015",
+	"McDonald's Promos 2016":                  "McDonald's Collection 2016",
+	"McDonald's Promos 2017":                  "McDonald's Collection 2017",
+	"McDonald's Promos 2018":                  "McDonald's Collection 2018",
+	"McDonald's Promos 2019":                  "McDonald's Collection 2019",
+	"McDonald's 25th Anniversary Promos":      "McDonald's Collection 2021",
+	"McDonald's Promos 2022":                  "McDonald's Collection 2022",
+	"McDonald's Promos 2023":                  "McDonald's Collection 2023",
+	"McDonald's Promos 2024":                  "McDonald's Collection 2024",
 })
 
 // stripSetPrefix removes the leading short-code TCGplayer prefixes group

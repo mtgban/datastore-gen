@@ -47,11 +47,12 @@
 // only a midnight publishedOn is trusted and the joined tcgdex set fills the
 // rest.
 //
-// tcgdex also holds cards the catalog has no product for, whole sets of them
-// where TCGplayer files no group at all — the trainer kits, the McDonald's
-// promos. Those are minted here, so the datastore is the sum of both
-// sources rather than the catalog alone: a card the game prints is a card
-// that exists, and leaving it out leaves every listing of it unresolvable.
+// tcgdex also holds cards the catalog has no product for, a handful of
+// promos beside the ones TCGplayer sells. Those are minted here, so the
+// datastore is the sum of both sources rather than the catalog alone: a card
+// the game prints is a card that exists, and leaving it out leaves every
+// listing of it unresolvable. A card TCGplayer files in another set, or under
+// another number, is not one of them (refuseTwins).
 // A minted entry names no product because there is none, and the loader
 // groups an entry without a product id by its own id with the finish
 // suffix stripped, which is how these are built. Its set is the group's
@@ -682,7 +683,7 @@ func main() {
 	dexByLocal := map[string][]*tcgdexCard{}
 	for i := range cardsResponse.Cards {
 		card := &cardsResponse.Cards[i]
-		key := card.Set.ID + "|" + numeratorKey(card.LocalID)
+		key := joinKey(card.Set.ID, card.Name, card.LocalID)
 		dexByLocal[key] = append(dexByLocal[key], card)
 	}
 	// An axis tcgdex flags on none of a set's cards is one it does not
@@ -714,7 +715,7 @@ func main() {
 			continue
 		}
 		numerator := strings.SplitN(s.number, "/", 2)[0]
-		candidates := dexByLocal[dex.ID+"|"+numeratorKey(numerator)]
+		candidates := dexByLocal[joinKey(dex.ID, s.baseName, numerator)]
 		if len(candidates) > 1 {
 			ambiguousLocal++
 			continue
@@ -1161,16 +1162,15 @@ func main() {
 	}
 	log.Printf("pictures: TCGplayer has none of %d products, Card Trader has %d of them", unpictured, pictured)
 
-	// Mint the cards tcgdex publishes that the catalog has no product for -
-	// the trainer kits, the McDonald's promos, whole sets TCGplayer files
-	// no group for. A datastore leaving them out leaves every listing of
-	// one unresolvable, so it carries the sum of both sources rather than
-	// the catalog alone. A minted entry names no product because there is
-	// none: nothing prices it, and the loader groups an entry without a
-	// product id by its own id with the finish suffix stripped, which is
-	// exactly how these are built. Each variant tcgdex flags becomes its
-	// own entry, as a product's sku printings do, and a card tcgdex flags
-	// nothing on still gets its plain one.
+	// Mint the cards tcgdex publishes that the catalog has no product for. A
+	// datastore leaving them out leaves every listing of one unresolvable, so
+	// it carries the sum of both sources rather than the catalog alone. A
+	// minted entry names no product because there is none: nothing prices it,
+	// and the loader groups an entry without a product id by its own id with
+	// the finish suffix stripped, which is exactly how these are built. Each
+	// variant tcgdex flags becomes its own entry, as a product's sku printings
+	// do, and a card tcgdex flags nothing on still gets its plain one.
+	//
 	// A minted entry numbers itself from tcgdex's localId, which carries no
 	// denominator, so it emits no total at all - and the printed total is
 	// what tells "8" in Base Set apart from "8" in any other set. Where
@@ -1193,122 +1193,8 @@ func main() {
 
 	var mintedCards, mintedWithoutArt int
 	var mintedTotals, mintedPadded int
-	// The sets tcgdex carries that the catalog already sells under another
-	// name. The gate above only asks whether a tcgdex card joined a
-	// product, and a join fails wherever the two sources cut a set
-	// differently: tcgdex files a trainer kit as one set per mascot where
-	// TCGplayer files the pair as one group, and files a Radiant Collection
-	// inside its parent set where TCGplayer gives it a group of its own.
-	// Every card of the unjoined half then became a card of its own - an
-	// unpriced twin of a card already here, splitting one printing's
-	// identity so a listing could land on either and only one carried a
-	// price. 619 of 892 minted entries were that.
-	//
-	// The test is at the set level on purpose. A card-level one refuses
-	// real cards: a McDonald's Pikachu and a Forbidden Light Pikachu can
-	// share a name and a number and be different cards, and there are some
-	// forty such coincidences. A whole tcgdex set whose cards are the cards
-	// of one catalog group is not a coincidence - the shadowing sets run
-	// 67% to 100% of their cards onto a single group, and the sets that
-	// merely collide here and there run 6% to 33%, with nothing between.
-	pricedIdentity := map[string][]string{}
-	for _, e := range cards {
-		key := identityKey(e.Name, e.Number)
-		pricedIdentity[key] = append(pricedIdentity[key], e.SetCode)
-	}
-
-	// How much of each mintable set the catalog already sells, and where.
-	type shadow struct {
-		group string
-		share float64
-		cards int
-	}
-	printingsIn := map[string]map[string]bool{}
-	twinsIn := map[string]map[string]int{}
-	for _, card := range mintable {
-		set := card.Set.ID
-		if printingsIn[set] == nil {
-			printingsIn[set] = map[string]bool{}
-			twinsIn[set] = map[string]int{}
-		}
-		key := identityKey(card.Name, emit.QueryNumber(card.LocalID))
-		if printingsIn[set][key] {
-			continue
-		}
-		printingsIn[set][key] = true
-		for _, code := range pricedIdentity[key] {
-			twinsIn[set][code]++
-			break
-		}
-	}
-	shadows := map[string]shadow{}
-	for set, counts := range twinsIn {
-		var best string
-		var n int
-		for code, c := range counts {
-			if c > n || (c == n && code < best) {
-				best, n = code, c
-			}
-		}
-		total := len(printingsIn[set])
-		if total == 0 || best == "" {
-			continue
-		}
-		if share := float64(n) / float64(total); share >= shadowShare {
-			shadows[set] = shadow{group: best, share: share, cards: total}
-		}
-	}
-	var shadowed []string
-	for set := range shadows {
-		shadowed = append(shadowed, set)
-	}
-	sort.Strings(shadowed)
-	var mintedTwins int
-	for _, set := range shadowed {
-		sh := shadows[set]
-		log.Printf("minted: tcgdex set %q is %.0f%% the catalog's %q; its %d printings are not minted",
-			set, 100*sh.share, sh.group, sh.cards)
-	}
-
-	// The numbers the catalog gives each name in a set, for the two cases
-	// the identity above cannot see: a set the catalog numbers its own way,
-	// and a name it sells without a number at all.
-	pricedNumbers := map[string]map[string]bool{}
-	for _, e := range cards {
-		key := e.SetCode + "|" + identityKey(e.Name, "")
-		if pricedNumbers[key] == nil {
-			pricedNumbers[key] = map[string]bool{}
-		}
-		pricedNumbers[key][e.Number] = true
-	}
-
-	var renumberedTwins, unnumberedTwins int
-	for _, card := range mintable {
-		if _, shadowing := shadows[card.Set.ID]; shadowing {
-			mintedTwins++
-			continue
-		}
-		// The two cases the identity above cannot see, both of them a name
-		// the catalog already sells in this set under a number that cannot
-		// be compared. Anything else falls through and is minted: the
-		// lettered alternate arts share a set and a name with the card they
-		// alter - "Hex Maniac 75a" beside 75 - and are cards of their own.
-		numbers := pricedNumbers[mintedSetCode[card.Set.ID]+"|"+identityKey(card.Name, "")]
-		switch {
-		// A set the catalog numbers its own way: the name is all there is
-		// to go on, and the catalog selling that name here is the answer.
-		case len(numbers) > 0 && renumberedSets.Has(card.Set.ID):
-			renumberedTwins++
-			continue
-		// A name the catalog sells with no collector number at all. Nothing
-		// can be told apart by number, so a name it already sells is the
-		// same card. Only where no printing of that name carries one: a
-		// name sold both ways - "Pikachu" in the promo drawers, at six
-		// numbers and at none - says nothing either way.
-		case len(numbers) == 1 && numbers[""]:
-			unnumberedTwins++
-			continue
-		}
+	toMint := refuseTwins(mintable, cards, mintedSetCode, joinedGroups)
+	for _, card := range toMint {
 		var finishes []string
 		for _, v := range []struct {
 			flag   bool
@@ -1377,18 +1263,9 @@ func main() {
 			mintedCards++
 		}
 	}
-	if mintedTwins > 0 {
-		log.Printf("minted: %d tcgdex cards refused as twins of a product the catalog already sells", mintedTwins)
-	}
-	if renumberedTwins > 0 {
-		log.Printf("minted: %d refused as the catalog's own cards under a numbering of their own", renumberedTwins)
-	}
-	if unnumberedTwins > 0 {
-		log.Printf("minted: %d refused as names the catalog sells with no collector number to tell them apart", unnumberedTwins)
-	}
 	if mintedCards > 0 {
 		log.Printf("minted: %d entries over %d tcgdex cards the catalog has no product for (%d of those cards have no art upstream, %d took the set's own printed total, %d took the set's own number width)",
-			mintedCards, len(mintable), mintedWithoutArt, mintedTotals, mintedPadded)
+			mintedCards, len(toMint), mintedWithoutArt, mintedTotals, mintedPadded)
 	}
 	cardsIn := map[string]int{}
 	for _, e := range cards {
