@@ -658,6 +658,12 @@ func main() {
 		log.Fatalln("fab dataset:", err)
 	}
 	fabRows = emit.DropRepeats("fab dataset", fabRows, func(r fabRow) string { return r.PrintingID })
+	for i, row := range fabRows {
+		productID, found := datasetFixes.Get(row.ID + " " + row.ProductID)
+		if found {
+			fabRows[i].ProductID = productID
+		}
+	}
 	build.LogCatalogf(&catalog, "; fab dataset: %d printings", len(fabRows))
 
 	groupByID := build.GroupsByID(catalog.Groups)
@@ -1588,8 +1594,6 @@ var catalogFixes = handtable.New("catalogFixes", map[int]productFix{
 	615757: {name: "Arakni, 5L!p3d 7hRu 7h3 cR4X (Extended Art)"},
 	617199: {name: "Arakni, 5L!p3d 7hRu 7h3 cR4X - HER131"},
 	618317: {number: "LGS391"},
-	633284: {name: "Saltwater Swell (Yellow)", number: "SEA142"},
-	633285: {name: "Saltwater Swell (Blue)", number: "SEA143"},
 	646832: {number: "BDD005"},
 	647331: {number: "MPG008"},
 	647334: {number: "MPG012"},
@@ -1600,14 +1604,22 @@ var catalogFixes = handtable.New("catalogFixes", map[int]productFix{
 	654092: {number: "SUP275"},
 	657794: {number: "LGS423"},
 	690687: {number: "LGS446"},
-	695227: {name: "Heaven's Claws (Yellow)", number: "OMN173"},
-	695228: {name: "Heaven's Claws (Blue)", number: "OMN174"},
 	700890: {number: "JDG082"},
 	701474: {number: "JDG070"},
 	702037: {number: "ZEN029"},
 	735277: {name: "Take Aim (Red) (Marvel) - TNP049", number: "TNP049"},
 	735278: {name: "Take Aim (Yellow) (Marvel) - TNP050", number: "TNP050"},
 	735279: {name: "Take Aim (Blue) (Marvel) - TNP051", number: "TNP051"},
+})
+
+// datasetFixes correct the product the-fab-cube links a printing to, keyed by
+// the printing's id and that product. Each pair is one card's yellow and blue
+// linked the wrong way round, against the pictures TCGplayer sells them under.
+var datasetFixes = handtable.New("datasetFixes", map[string]string{
+	"SEA142 633284": "633285",
+	"SEA143 633285": "633284",
+	"OMN173 695227": "695228",
+	"OMN174 695228": "695227",
 })
 
 // fixProduct applies a product's catalogFixes row, if it still changes
