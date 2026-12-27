@@ -23,7 +23,7 @@ var mergedProducts = handtable.New("mergedProducts", map[int]int{
 	662234: 660409, // Toxtricity 068/094
 	662148: 660414, // Dawn 087/094
 	577571: 656432, // Raging Bolt ex 123/162 (Wrong Image)
-	672359: 44418,  // Aerodactyl 01/62
+	672359: 154998, // Aerodactyl 01/62, the prerelease
 	646307: 642351, // Klinklang 063/086 (Master Ball Pattern)
 	646306: 642423, // Klinklang 063/086 (Poke Ball Pattern)
 	535897: 512914, // Houndstone 042
