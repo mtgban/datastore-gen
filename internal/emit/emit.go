@@ -662,7 +662,7 @@ func dropEmptySets[S any](sets map[string]S, inUse map[string]bool) {
 // name it gives that rarity, "SR" to "Super Rare". The table lists most
 // rarities both ways round and some only once, and a product carries the
 // stored half of whichever row it is filed under: the name for one game,
-// the code for another, and for Palworld both.
+// the code for another.
 func RarityNames(rarities []tcgplayer.Rarity) map[string]string {
 	names := map[string]string{}
 	for _, r := range rarities {

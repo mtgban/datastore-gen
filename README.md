@@ -27,8 +27,6 @@ them runs before writing - which is inside this module and drags nothing.
   the tcgdex card database
 - cmd/gundam - Gundam Card Game, from the category 86 catalog dump
   annotated with yzRobo's gcg-api mirror of the Bandai card list
-- cmd/palworld - Palworld OFFICIAL CARD GAME, from the category 91 catalog
-  dump annotated with palworldtcg.gg's card API
 
 One command builds no datastore:
 
@@ -75,24 +73,13 @@ listing of the missing printings unresolvable.
 The two halves are reached differently depending on which source carries
 identity.
 
-**The catalog carries the identity** (gundam, palworld). Both join a
-community mirror of the publisher's card list - yzRobo/gcg-api for Gundam,
-palworldtcg.gg's public API for Palworld - and take from it only what the
-catalog cannot supply: the cards the game prints and TCGplayer sells no
-single of. Those are minted, naming no product because none exists: for
-Gundam the resource and token cards handed out with decks, for Palworld the
-promos and the cards of a coming set the list has first. A Palworld product
-the catalog files with no collector number takes the number the list gives
-the card, where the list names one, rather than being minted a second time
-beside itself. No upstream image or
+**The catalog carries the identity** (gundam). The build joins a community
+mirror of the publisher's card list, yzRobo/gcg-api, and takes from it only
+what the catalog cannot supply: the cards the game prints and TCGplayer sells
+no single of, which are the resource and token cards handed out with decks.
+Those are minted, naming no product because none exists. No upstream image or
 rules text is stored: gcg-api publishes under no clear licence, so what is
 taken is the fact that a card exists and the identity it exists under.
-
-Palworld's two sources number the same card differently, and the join sets
-the difference aside rather than picking a winner. Bushiroad's English site
-serves the card as EBP01-001 and its Japanese site as BP01-001, so the
-prefixed form is what is printed on the card TCGplayer sells; every number
-this datastore publishes wears it, minted rows included.
 
 **Upstream is the datastore** (riftbound, lorcana). The output is the
 upstream payload itself with the catalog's data merged in, so every
@@ -121,7 +108,6 @@ catalog (each build logs its own):
 | pokemon | 283 entries over 893 tcgdex cards, and 75 Cardmarket-only stamped promos; on the 2026-11-26 catalog also 56 Japanese products TCGplayer deleted | 18; on 2026-11-26 also 1 for an emptied group |
 | onepiece | 117 printings hand-carried (56 pre-errata, 61 reissues, reprints and misprints), 38 promos carried from CardTrader and Cardmarket, 40 minted from Cardmarket's pre-errata shelf | 0 |
 | gundam | 9 printings TCGplayer sells no single of, and 8 hand-carried promotional reprints | 0 |
-| palworld | 24 cards TCGplayer lists no single of, on the 2026-12-24 catalog | 0 |
 | yugioh | 1,341 entries over 691 European first prints, 688 joined to their North American sibling | 0 |
 
 One Piece mints from neither source: the catalog carries every number
@@ -175,7 +161,7 @@ carry must be exactly the products the catalog types as a card. A product
 no rule knew what to do with stops the publish instead of quietly leaving
 the datastore. Set codes are checked the same way - a code claimed twice
 would fold two groups onto one set, so the builders mint unique codes, and
-Gundam, One Piece and Palworld also refuse a set count that does not match
+Gundam and One Piece also refuse a set count that does not match
 the populated group count.
 
 ## Refusing a build that lost something
@@ -255,7 +241,6 @@ go run ./cmd/yugioh         -tcg-catalog tcgplayer-catalog.json -o yugioh.json
 go run ./cmd/fleshandblood  -tcg-catalog tcgplayer-catalog.json -o fleshandblood.json
 go run ./cmd/pokemon        -tcg-catalog tcgplayer-catalog.json -cardmarket-catalog cardmarket_catalog.json -o pokemon.json
 go run ./cmd/gundam         -tcg-catalog tcgplayer-catalog.json -o gundam.json
-go run ./cmd/palworld       -tcg-catalog tcgplayer-catalog.json -o palworld.json
 ```
 
 `-lorcana` and `-cardmarket-catalog` are the two required upstream flags -
@@ -270,7 +255,7 @@ APIs, and `-cardtrader-images` for Card Trader's pictures, which it queries
 with the token in `CARDTRADER_TOKEN_BEARER` and builds without when it has
 neither. `cmd/fleshandblood` takes `-fab-cards` and `-fab-sets`,
 `cmd/riftbound` takes `-gallery` to read a saved card-gallery payload,
-`cmd/gundam` takes `-gcg-cards` and `cmd/palworld` `-palworld-cards`.
+and `cmd/gundam` takes `-gcg-cards`.
 
 Every builder takes `-upstream-cache <dir>` to keep the last good response
 of each live upstream: the upstream is asked first, retried on a network

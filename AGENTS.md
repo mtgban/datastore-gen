@@ -13,8 +13,8 @@ the invariants; read `README.md` for the human-facing overview.
 and nothing is ever dropped silently.** Every builder re-reads its own
 encoded output before writing and refuses to publish when the products the
 entries carry are not exactly the products the catalog prices (the
-zero-skip invariant), when a set code is claimed twice (and in Gundam, One
-Piece and Palworld when the set count misses a populated group), when more than a
+zero-skip invariant), when a set code is claimed twice (and in Gundam and
+One Piece when the set count misses a populated group), when more than a
 handful of product pairs wear one identity, or when the build shrank past
 the baseline.
 
@@ -55,7 +55,7 @@ Two corollaries shape every change:
 ```
 cmd/<game>/            one builder per game (main.go, and files beside it
                        where it has grown): fleshandblood, gundam, lorcana,
-                       onepiece, palworld, pokemon, riftbound, yugioh
+                       onepiece, pokemon, riftbound, yugioh
 cmd/datastorediff      reads two built datastores, prints what the second did
                        to the first (used by the tagging workflow)
 internal/emit          what every builder spells the same way: the entry types
@@ -71,7 +71,7 @@ internal/build         what every builder's main does alike: the common
 internal/baseline      the guard that refuses a build which lost too much
 internal/sealedids     the reader of mtgban/non-mtg-sealed's list of a
                        game's sealed products and their store ids
-internal/naming        the qualifier reading Gundam and Palworld share: a
+internal/naming        the qualifier reading Gundam's builder uses: a
                        product name split into base and qualifiers, and the
                        qualifiers that echo a field or name a provenance
 internal/validate      the re-read of a built file every builder shares,
@@ -87,8 +87,8 @@ internal/buildtest     every builder's end-to-end test on cmd/<game>/testdata
 .github/scripts        games.sh (the games, what each build reads, a build
                        at a commit; publish and measure both read it),
                        pr-measure.sh, tag-output-changes.sh,
-                       fetch-datastores.sh, the palworld and riftbound
-                       upstream fetches
+                       fetch-datastores.sh, the riftbound upstream
+                       fetch
 docs/                  evidence too long for a comment or a commit
 ```
 
@@ -153,7 +153,7 @@ Every upstream can be pinned to a saved file, which is how a comparison is
 held still. Per game: fleshandblood `-fab-cards`, `-fab-sets`; gundam
 `-gcg-cards`; lorcana `-lorcana` and `-cardmarket-catalog` (both required);
 onepiece `-punk-cards`, `-punk-packs`, `-cardmarket-catalog` (required);
-palworld `-palworld-cards`; pokemon `-tcgdex-sets`, `-tcgdex-cards`,
+pokemon `-tcgdex-sets`, `-tcgdex-cards`,
 `-pokemontcg-sets`, `-cardtrader-images`, `-cardmarket-catalog` (required); riftbound `-gallery`;
 yugioh `-ygoprodeck-sets`, `-ygoprodeck-cards`. The rest default to a
 public URL or the live API, asked through `emit.Upstream`, which retries a
@@ -169,7 +169,7 @@ none, and never uploads it back. Measure with the same file on both sides,
 held still like any upstream; `docs/sealed-store-ids.md` has the commands.
 
 **Never measure on a stale catalog.** The catalog changes nightly, and a
-finding measured against last week's dump is confidently wrong ("34 Palworld
+finding measured against last week's dump is confidently wrong ("34
 colours lost" was the catalog, not the code). Re-pull the catalog before the
 first measurement of a task, and hold one catalog and one set of upstream
 files still across every build you compare.
@@ -239,12 +239,12 @@ of a suite.
 
 ## The conventions every builder follows
 
-These are settled across all eight games; a change that breaks one in one
+These are settled across every game; a change that breaks one in one
 game is wrong even if it improves that game.
 
 **Names.** The card's name is what the game's own list calls it. Which
 parenthetical is part of the name is decided by an upstream *witness*
-(gcg-api for Gundam, palworldtcg.gg for Palworld, YGOPRODeck for Yu-Gi-Oh,
+(gcg-api for Gundam, YGOPRODeck for Yu-Gi-Oh,
 punk-records for One Piece) where one exists, and otherwise by election
 within a collector number (a qualifier every product of the number carries
 is name; the rest is variant). A qualifier that restates the number or the rarity is dropped.
@@ -305,8 +305,8 @@ semantics a datastore change must respect. The ones that have bitten:
   bare name.
 - **A multi-word token wants a row in the loader's word table**
   (`promoTypeLabels`, in `matcher/<game>/promolabels.go`,
-  `promolabels_table.go` for One Piece, or the game's main file for Lorcana
-  and Palworld), or a reader sees it run together.
+  `promolabels_table.go` for One Piece, or the game's main file for Lorcana),
+  or a reader sees it run together.
   A token published before its row is reported by go-mtgban's
   `TestLoadersReadWhatIsPublished` as a label that is due, without
   failing. Since go-mtgban#779, a row for a token no datastore declares
@@ -338,7 +338,7 @@ semantics a datastore change must respect. The ones that have bitten:
   `docs/agents/loader-cleanup/README.md` has the proof for each step.
 - **What the datastore can publish is part of the loader's contract.**
   go-mtgban's onepiece loader refused a whole file over one card with no
-  number, until go-mtgban#771. Gundam's and palworld's reachability tests
+  number, until go-mtgban#771. Gundam's reachability test
   failed on a card listed twice, until go-mtgban#780. Before a build
   publishes a shape its game has not published before, run go-mtgban
   against a build that carries it, and land the loader side first.
@@ -403,7 +403,7 @@ machine, so after a publish, refresh `output/<game>.json` (and
 ## Working with subagents
 
 Delegate the reading to subagents and keep the reasoning: inventories of a
-builder's flags and entry keys, sweeps across the eight builders,
+builder's flags and entry keys, sweeps across the builders,
 "which rows carry token X", the replay classification. Use a Sonnet-class
 model (`model: sonnet`) for those subagents; they are search and summary
 work and do not need the largest model. Give each a precise question, a
