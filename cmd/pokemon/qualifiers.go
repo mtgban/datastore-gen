@@ -12,10 +12,12 @@ var parenTailRe = regexp.MustCompile(`\s*\(([^)]*)\)$`)
 var bracketTailRe = regexp.MustCompile(`\s*\[([^\]]*)\]$`)
 
 // qual is one name qualifier with the delimiter style it wore, kept so an
-// elected name part is restored in its own brackets.
+// elected name part is restored in its own brackets, and whether it hung off
+// a dash instead.
 type qual struct {
 	text    string
 	bracket bool
+	tail    bool
 }
 
 func (q qual) String() string {
