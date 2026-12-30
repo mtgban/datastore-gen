@@ -11,7 +11,7 @@
 # out in, never the tree the caller runs from); the publish reads only the
 # per-game lists.
 
-GAMES="riftbound lorcana onepiece yugioh fleshandblood pokemon gundam palworld"
+GAMES="riftbound lorcana onepiece yugioh fleshandblood pokemon gundam"
 GAMES_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 BUCKET=mtgban-datastore
 
@@ -36,7 +36,7 @@ required_objects() {
 # mtgban/non-mtg-sealed publishes. Nothing here uploads them back.
 optional_objects() {
   case "$1" in
-    riftbound|lorcana|onepiece|yugioh|fleshandblood|pokemon|gundam|palworld)
+    riftbound|lorcana|onepiece|yugioh|fleshandblood|pokemon|gundam)
       echo "sealed-ids:sealed-ids" ;;
   esac
 }
@@ -117,7 +117,6 @@ cached_objects() {
     fleshandblood) echo "fab-cards fab-sets" ;;
     pokemon)       echo "tcgdex-sets tcgdex-cards pokemontcg-sets cardtrader-images" ;;
     gundam)        echo "gcg-cards" ;;
-    palworld)      echo "palworld-cards" ;;
   esac
 }
 
@@ -138,7 +137,6 @@ live_source() {
     fab-sets)         echo https://raw.githubusercontent.com/the-fab-cube/flesh-and-blood-cards/develop/json/english/set.json ;;
     pokemontcg-sets)  echo "https://api.pokemontcg.io/v2/sets?pageSize=250" ;;
     gcg-cards)        echo https://raw.githubusercontent.com/yzRobo/gcg-api/main/data/cards.json ;;
-    palworld-cards)   echo "$GAMES_DIR/fetch-palworld-cards.sh" ;;
   esac
 }
 

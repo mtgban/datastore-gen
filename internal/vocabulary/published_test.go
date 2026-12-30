@@ -12,7 +12,7 @@ import (
 // games are every game this repository builds a datastore for.
 var games = []string{
 	"fleshandblood", "gundam", "lorcana", "onepiece",
-	"palworld", "pokemon", "riftbound", "yugioh",
+	"pokemon", "riftbound", "yugioh",
 }
 
 // TestPublishedVocabulary reads the datastores under STORE_DIR and holds

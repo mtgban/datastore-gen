@@ -1,7 +1,7 @@
 // Package naming reads the qualifiers a TCGplayer product name carries, for
-// the builders that elect a card's name from its products by collector
+// a builder that elects a card's name from its products by collector
 // number where no upstream witness says which parenthetical is the name:
-// Gundam and Palworld. It splits a name into its base and its
+// Gundam's. It splits a name into its base and its
 // qualifiers, and says which qualifiers are only an echo of another field or
 // say where a printing came from rather than which card it is.
 package naming

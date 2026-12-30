@@ -126,8 +126,8 @@ export PATH=${PATH#"$dir/bin:"}
 # shellcheck source=../games.sh
 source "$root/.github/scripts/games.sh"
 export WORK=$dir BUILD=$dir/repo
-before=$(build_at palworld "$(git -C "$BUILD" rev-parse HEAD)")
-change=$(go run ./cmd/datastorediff "$before" cmd/palworld/testdata/golden.json 2> "$dir/log" || true)
+before=$(build_at riftbound "$(git -C "$BUILD" rev-parse HEAD)")
+change=$(go run ./cmd/datastorediff "$before" cmd/riftbound/testdata/golden.json 2> "$dir/log" || true)
 [ -n "$change" ] && [ "$change" != "no change" ] || want "an added builder's change" "$change" "ids added"
 
 [ "$failed" = 0 ] && echo "ok"

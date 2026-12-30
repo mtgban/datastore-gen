@@ -26,7 +26,7 @@ The join runs one of three ways, and it decides what an entry is:
 | shape | games | an entry is |
 |---|---|---|
 | the catalog is the datastore | onepiece, fleshandblood, pokemon | one priced sku printing of one catalog product; upstream annotates and mints the cards the catalog lacks |
-| the catalog carries the identity | gundam, palworld | one priced sku printing; upstream supplies only the cards TCGplayer sells no single of |
+| the catalog carries the identity | gundam | one priced sku printing; upstream supplies only the cards TCGplayer sells no single of |
 | upstream is the datastore | riftbound, lorcana | the upstream payload itself with the catalog merged in; catalog products upstream lacks are minted beside it |
 
 Yu-Gi-Oh mints one thing: the European first-print run of a set the catalog
@@ -60,7 +60,7 @@ down instead of minting). The README carries the counts.
 One envelope per file: `meta` says when the file was built and which
 schema it is, `data` holds the document. The shape is MTGJSON's own idiom
 (`matcher/magic`'s `AllPrintings{Meta, Data}`), spelled once in
-`emit.Envelope` for all eight builders.
+`emit.Envelope` for every builder.
 
 ```json
 {
@@ -109,7 +109,6 @@ and go-mtgban's loader tests fail on it.
 | Gundam | `rarity`, `color` (`colors`) |
 | Lorcana | `rarity`, `color` (`colors`) |
 | One Piece | `rarity`, `color` (`colors`) |
-| Palworld | `rarity`, `color` (`colors`) |
 | Pokemon | `rarity`, `type` (`types`) |
 | Riftbound | `rarity`, `domain` (the ids of `rarity.value` and `domain.values`) |
 | Yu-Gi-Oh | `rarity`, `attribute` (`attributes`) |
@@ -129,7 +128,7 @@ A document is an envelope when it carries **both** `meta` and `data`, both
 objects. `data` alone is not the test: a document is free to publish a
 field of its own by that name, and peeling on the key alone would re-root
 a reader into it and lose the real document without saying so. None of the
-eight games publishes either key bare today — Lorcana's upstream carries
+games publishes either key bare today — Lorcana's upstream carries
 `metadata`, which is a different name — and asking for both keeps that
 true should one ever start. A `meta.version` this build does not know is
 refused (`emit.ErrUnknownSchema`), not decoded on the chance that `data`
@@ -147,8 +146,8 @@ whole.
 Keys are set codes: the catalog group's abbreviation, upper case, repaired
 where the catalog leaves it blank or claims it twice (a derived code, or the
 abbreviation with `-<groupId>`, then `-2`, `-3`… where that too is taken).
-A code is never claimed twice; Gundam, One
-Piece and Palworld also refuse a build whose set count differs from its
+A code is never claimed twice; Gundam and
+One Piece also refuse a build whose set count differs from its
 populated group count.
 
 | field | meaning |
@@ -178,7 +177,7 @@ Common to every game:
 | `setCode` | key into `sets` |
 | `number` | the collector number as the card prints it, without the printed total (`"SWSH252"`, `"GD03-057"`, `"072"`, `"Z"`); a string in every game, because an absent number and a printed `0` are different facts and an integer spells them alike; absent on the few products the catalog files with none |
 | `total` | Pokemon and Lorcana: the printed total behind the slash (`"167"`, `"204"`, Lorcana's promo runs `"P1"`), kept apart because it is the set's fact and the only thing telling `8/102` from `8/130`, or `1/204` from `1/P1` |
-| `rarity` | the catalog's rarity by the name its rarity table gives it ("Super Rare", never the code "SR" One Piece and Palworld's trial decks are filed under), corrected where the catalog's own name says another (Yu-Gi-Oh reads a rarity written into a name as the rarity) |
+| `rarity` | the catalog's rarity by the name its rarity table gives it ("Super Rare", never the code "SR" One Piece is filed under), corrected where the catalog's own name says another (Yu-Gi-Oh reads a rarity written into a name as the rarity) |
 | `finish` | the catalog's printing name for the sku this entry prices: `Normal`, `Holofoil`, `Reverse Holofoil`, `1st Edition`, `Unlimited`, `Rainbow Foil`, `Cold Foil`… One entry per sku printing; the catalog decides which exist |
 | `variant` | the catalog's qualifiers, joined with spaces, wording untouched: the prose everything below is distilled from |
 | `promoTypes` | the promotions the printing wears, as lowercase slug tokens (§3.1); absent when none |
@@ -187,8 +186,8 @@ Common to every game:
 | `originalReleaseDate` | a date a label stated that the set's date does not cover (§3.3) |
 | `image` | the catalog image at the 400-wide rendition; Pokemon and Lorcana also carry `images.{full,thumbnail}` |
 | `identifiers` | the card's ids as strings under go-mtgban's names (below): `tcgplayerProductId` on every priced entry; the upstream id beside it or instead of it |
-| `color`, `pitch`, `type`, `attribute`, `artist` | game facts where the source carries them: Flesh and Blood `pitch` ("Red", "Yellow" or "Blue") in place of a colour, Gundam and Palworld colour and card type, Yu-Gi-Oh attribute, One Piece colour and type |
-| `colors`, `pitches`, `attributes`, `types` | the same facts as lists, each under the game's own name, which is what a reader takes: One Piece's, Lorcana's, Gundam's and Palworld's `colors`, Flesh and Blood's `pitches`, Yu-Gi-Oh's `attributes`, and the `types` a Pokemon prints (tcgdex's, else the catalog's Card Type; none on a Trainer or Energy). Riftbound's `domain.values` is a list already |
+| `color`, `pitch`, `type`, `attribute`, `artist` | game facts where the source carries them: Flesh and Blood `pitch` ("Red", "Yellow" or "Blue") in place of a colour, Gundam colour and card type, Yu-Gi-Oh attribute, One Piece colour and type |
+| `colors`, `pitches`, `attributes`, `types` | the same facts as lists, each under the game's own name, which is what a reader takes: One Piece's, Lorcana's and Gundam's `colors`, Flesh and Blood's `pitches`, Yu-Gi-Oh's `attributes`, and the `types` a Pokemon prints (tcgdex's, else the catalog's Card Type; none on a Trainer or Energy). Riftbound's `domain.values` is a list already |
 
 Per game, on top of the common keys: under `identifiers`, `fabId`
 (fleshandblood), `tcgdexId` (pokemon), `bandaiId` (onepiece), `konamiId`
@@ -267,7 +266,6 @@ the printing name (`""` for the plain printing, else `_` plus the slug:
 | fleshandblood | `<number>_<productId><suffix>` (`her156_664534_rainbowfoil`) | `<number><suffix>` (`her156_rainbowfoil`) |
 | gundam | `<number>_<productId><suffix>` (`gd03-057_673481`) | `<number>` alone; hand-carried reprints `<number>-<label><suffix>` (`gd01-073-premium-card-collection-02_holofoil`) |
 | onepiece | `<number>_<productId><suffix>` | hand-carried: `<number>_ct<blueprint><suffix>`, or `<number>_mkm<cardmarketId><suffix>` where CardTrader has no blueprint, and `ct<blueprint><suffix>` for a DON!! card, which has no number; Cardmarket: `<number>_mkm<cardmarketId><suffix>` |
-| palworld | `<number>_<productId><suffix>` | `<number>` alone |
 | pokemon | `<number>-<total>_<productId><suffix>` (`226-164_268081`, `sm04_147224`) | tcgdex: `<tcgdexId><suffix>`; Cardmarket: `<number>-<total>_mkm<cardmarketId><suffix>`; a product TCGplayer deleted keeps its priced spelling, of the deleted id |
 | yugioh | `<number>_<productId><suffix>` (`blgg-en116_695673_1stedition`) | `<number><suffix>`, lower-cased (`lob-e003_unlimited`, `dl1-e001_limited`) |
 | riftbound | the gallery's own id (`unl-131-219`); uuids per printing `unl-131-219`, `unl-131-219_foil` | adopted and sealed: `<set code>-<productId>`, lower-cased |
@@ -409,8 +407,8 @@ one number and the card's own spelling wins over a padded catalog field
 (Flesh and Blood's `HER0156` is `HER156`). A set size is published only
 where the game prints one on the card (Pokemon, read back off the cards
 that agree) or publishes one in data (Lorcana `cardCounts.base`, Riftbound
-`collectorNumberMax`); Yu-Gi-Oh, Flesh and Blood, One Piece, Gundam and
-Palworld publish none and none is derived from the highest number carried.
+`collectorNumberMax`); Yu-Gi-Oh, Flesh and Blood, One Piece and
+Gundam publish none and none is derived from the highest number carried.
 A pooled set whose cards print different totals (World Championship Decks,
 the promo shelves) carries no size; 58 of Pokemon's 226 sets are like that.
 
@@ -510,7 +508,6 @@ alone and counted in one line; leading zeros are kept. A file it reads logs
 | gundam | 86 | yzRobo `gcg-api` `data/cards.json` | `-gcg-cards` | the witness for names; mints the EX Base, EX Resource and Resource tokens; no image or text taken (licence unclear) |
 | lorcana | 71 | LorcanaJSON `allCards.json`, the Cardmarket catalog | `-lorcana` (required), `-cardmarket-catalog` (required) | is the datastore; catalog adds product ids and the finishes sold; the Cardmarket catalog names the product of each foil TCGplayer sells apart |
 | onepiece | 68 | punk-records `cards_by_id.json`, `packs.json`, the Cardmarket catalog | `-punk-cards`, `-punk-packs`, `-cardmarket-catalog` (required) | the witness for names; `bandaiId` where the pack agrees with the group; 117 printings hand-carried (56 pre-errata, four OP-RP, 54 PRB-01 reprints, one Learn Together deck card, one misprint, one corrected starter leader), 64 from CardTrader blueprints and the 52 PRB-01 reprints and one pre-errata CardTrader has none for from their Cardmarket product; 38 event prizes and promos only Cardmarket and CardTrader sell, on the promo shelf with CardTrader's picture, 19 of them with facts stated by hand; three products the catalog files under another card's number renumbered by product id, and the ones Cardmarket's pre-errata shelf sells beyond them minted from their product, read off the printing their number names |
-| palworld | 91 | palworldtcg.gg `api/v1/cards` | `-palworld-cards` | numbers a product the catalog leaves numberless where the list names one card of its set, name and rarity (2 of 17); mints the cards TCGplayer lists no single of; English (`EBP01-001`) and Japanese (`BP01-001`) numbering reconciled to the printed form |
 | pokemon | 3 | tcgdex GraphQL, pokemontcg.io sets, the Cardmarket catalog, Card Trader's blueprints | `-tcgdex-sets`, `-tcgdex-cards`, `-pokemontcg-sets`, `-cardmarket-catalog` (required), `-cardtrader-images` | `tcgdexId`, symbols, set dates; Card Trader's picture of a product TCGplayer has none of, joined by product id; mints tcgdex cards and sets the catalog lacks and the Cardmarket-only stamped promos (SEA, Professor Program) from the printing their number names |
 | riftbound | 89 | the official card gallery (Next.js data URL resolved from the page) | `-gallery` | is the datastore; catalog decides finishes and adds the products the gallery lacks |
 | yugioh | 2 | YGOPRODeck `cardsets.php`, `cardinfo.php` | `-ygoprodeck-sets`, `-ygoprodeck-cards` | release dates, passcodes (`konamiId`), the witness for names; mints the European first-print run of a set the catalog sells only the North American run of; no image (hotlinking forbidden) |
@@ -525,7 +522,7 @@ log, when the upstream will not answer. The objects are named for their
 flags in `.github/scripts/games.sh` (`cached_objects`): `gallery`,
 `lorcana-allcards`, `punk-cards`, `punk-packs`, `ygoprodeck-sets`,
 `ygoprodeck-cards`, `fab-cards`, `fab-sets`, `tcgdex-sets`, `tcgdex-cards`,
-`pokemontcg-sets`, `cardtrader-images`, `gcg-cards`, `palworld-cards`.
+`pokemontcg-sets`, `cardtrader-images`, `gcg-cards`.
 
 Per-game notes an agent needs:
 
@@ -554,10 +551,6 @@ Per-game notes an agent needs:
   one is the mark, tested against the card names in the catalog with the
   epithet fold (`Rocks D. Xebec` is `Rocks.D.Xebec`); labels are cut at the
   pack seam (`Store Championship` + `Participation Pack`).
-- **palworld**: each rarity of a card has a number of its own, and two
-  products share one only where the set was printed twice (162 numbers of
-  BP01, the second labelled `2nd Edition`); every published number wears
-  the English prefix.
 - **pokemon**: the biggest builder; a qualifier is part of the name where
   tcgdex's own name for the card carries it; the promo shelves (`shelfNames`)
   read a set name as provenance; `variantOnlyQuals` is the hand list of
@@ -622,7 +615,7 @@ tcgdumper dump and refuses another game's; `Coverage` is the zero-skip
 invariant. `PromoSlug` and `FinishSlug` are one function under two names.
 `Envelope`, `Today` and the `SchemaVersion` constant spell §2's wrapper;
 `Unwrap`, `UnwrapDocument` and `ErrUnknownSchema` read it back. One spelling
-each, for all eight builders and for every reader of a built file — the peel
+each, for every builder and for every reader of a built file — the peel
 was eleven copies of a `json.RawMessage` peek before, and a discriminator that
 has to be fixed in eleven places is fixed in none.
 
@@ -682,8 +675,8 @@ bytes untouched when there are none; `SetNames` and
 than an answer this package re-derives. `Slug` is kept
 separate from `emit.PromoSlug` on purpose: a check that spelled its tokens
 with the builders' own function would pass a builder whose spelling had
-gone wrong. `TestPublishedVocabulary` reads `STORE_DIR/<game>.json` for the
-eight games, skipping a file that is absent or is not an envelope: the raw
+gone wrong. `TestPublishedVocabulary` reads `STORE_DIR/<game>.json` for
+every game, skipping a file that is absent or is not an envelope: the raw
 upstream, or a build from before the envelope.
 
 **`internal/datastorediff`** — `Compare(before, after) (Change, error)`,
@@ -785,8 +778,8 @@ request's code.
 
 go-mtgban loads each file through `matcher/<game>` and locates it by
 environment variable: `FLESHANDBLOOD_PATH`, `GUNDAM_PATH`, `LORCANA_PATH`,
-`ONEPIECE_PATH`, `PALWORLD_PATH`, `POKEMON_PATH`, `RIFTBOUND_PATH`,
-`YUGIOH_PATH`, absolute paths. All eight loaders read §2's envelope and,
+`ONEPIECE_PATH`, `POKEMON_PATH`, `RIFTBOUND_PATH`,
+`YUGIOH_PATH`, absolute paths. Every loader reads §2's envelope and,
 since go-mtgban's `710af946d`, nothing else. What it reads, and therefore
 what a change here must keep true:
 

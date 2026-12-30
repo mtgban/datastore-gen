@@ -17,7 +17,6 @@ readonly ALL_GAMES=(
   fleshandblood
   pokemon
   gundam
-  palworld
 )
 
 usage() {

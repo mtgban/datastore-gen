@@ -7,7 +7,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../../.."
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
-mkdir -p "$dir/bucket/palworld/sealed" "$dir/work"
+mkdir -p "$dir/bucket/gundam/sealed" "$dir/work"
 
 # shellcheck source=../games.sh
 source .github/scripts/games.sh
@@ -29,7 +29,7 @@ b2() {
   esac
 }
 sleep() { :; }
-put() { echo "$2" | xz > "$dir/bucket/palworld/$1.json.xz"; }
+put() { echo "$2" | xz > "$dir/bucket/gundam/$1.json.xz"; }
 
 failed=0
 # check <what> <want rc> <want content> <command...>: the command writes, or
@@ -48,20 +48,20 @@ check() {
 }
 
 got="$dir/work/got"
-check "nothing published" 0 "" fetch_baseline palworld "$got"
-put palworld published
-check "no baseline yet" 0 published fetch_baseline palworld "$got"
-FAIL=palworld.json.xz check "the datastore does not download" 1 "" fetch_baseline palworld "$got"
-put palworld.baseline baseline
-check "a baseline" 0 baseline fetch_baseline palworld "$got"
-FAIL=baseline.json.xz check "the baseline does not download" 1 "" fetch_baseline palworld "$got"
-FAIL="ls" check "the bucket does not list" 1 "" fetch_baseline palworld "$got"
+check "nothing published" 0 "" fetch_baseline gundam "$got"
+put gundam published
+check "no baseline yet" 0 published fetch_baseline gundam "$got"
+FAIL=gundam.json.xz check "the datastore does not download" 1 "" fetch_baseline gundam "$got"
+put gundam.baseline baseline
+check "a baseline" 0 baseline fetch_baseline gundam "$got"
+FAIL=baseline.json.xz check "the baseline does not download" 1 "" fetch_baseline gundam "$got"
+FAIL="ls" check "the bucket does not list" 1 "" fetch_baseline gundam "$got"
 
-check "no sealed ids" 0 "" fetch_optional palworld sealed-ids "$got"
+check "no sealed ids" 0 "" fetch_optional gundam sealed-ids "$got"
 put sealed/sealed-ids ids
-check "sealed ids" 0 ids fetch_optional palworld sealed-ids "$got"
-FAIL=sealed-ids.json.xz check "the sealed ids do not download" 1 "" fetch_optional palworld sealed-ids "$got"
-FAIL="ls" check "the sealed ids do not list" 1 "" fetch_optional palworld sealed-ids "$got"
+check "sealed ids" 0 ids fetch_optional gundam sealed-ids "$got"
+FAIL=sealed-ids.json.xz check "the sealed ids do not download" 1 "" fetch_optional gundam sealed-ids "$got"
+FAIL="ls" check "the sealed ids do not list" 1 "" fetch_optional gundam sealed-ids "$got"
 
 [ "$failed" = 0 ] && echo "ok"
 exit "$failed"

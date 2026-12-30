@@ -25,7 +25,6 @@ on:
           - fleshandblood
           - pokemon
           - gundam
-          - palworld
 
 permissions:
   contents: read
