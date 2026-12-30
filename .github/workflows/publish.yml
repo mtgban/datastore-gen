@@ -1,8 +1,10 @@
 name: publish
 
-# go-tcgplayer's catalog dump starts this once a full night's dump is
-# uploaded, so every scheduled build reads that night's catalog; there is no
-# cron of its own to race the dump.
+# go-tcgplayer's catalog dump starts non-mtg-sealed's sync once a full
+# night's dump is uploaded, and sync starts this once the sealed ids are, so
+# every scheduled build reads that night's catalog and ids; there is no cron
+# of its own to race them. This must never start sync, or the two would start
+# each other in a loop.
 run-name: publish (${{ inputs.game || 'all' }})
 
 on:
